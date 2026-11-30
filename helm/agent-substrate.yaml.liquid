@@ -24,10 +24,6 @@ atelet:
 # The operator runs a WorkerPool per zone of the devbox nodes and keeps each devbox in its disk's zone.
 block:
   enabled: true
-  image:
-    # TODO: drop once a deployment-operator release pins devbox-block in the chart; until then, the head of
-    # console#4742
-    tag: sha-1ee1177
 {% if configuration.cloud == 'aws' %}
   provider: ebs.csi.aws.com
   parameters:
