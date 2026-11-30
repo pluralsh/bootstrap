@@ -51,10 +51,13 @@ resource "google_container_node_pool" "devbox" {
   location           = var.region
   cluster            = module.gke.name
   node_locations     = [data.google_compute_zones.devbox.names[0]]
-  initial_node_count = 0
+  initial_node_count = 1
 
+  # Block homes make the deployment operator run a WorkerPool per zone of the nodes matching the pool's label, or
+  # of every node before one does. The pool always keeps a node, so the operator finds its zone rather than the
+  # zones of the other pools, where no devbox node can start. The runner's minimum worker needs a whole node anyway.
   autoscaling {
-    total_min_node_count = 0
+    total_min_node_count = 1
     total_max_node_count = var.devbox_max_nodes
     location_policy      = "ANY"
   }
