@@ -28,6 +28,10 @@ block:
   provider: ebs.csi.aws.com
   parameters:
     type: gp3
+    # Homes are created from the golden boot's snapshot, and an EBS disk created from a snapshot otherwise fetches
+    # each block from S3 on its first read, so a new devbox's first boot reads its precloned repositories cold. At a
+    # provisioned rate (MiB/s, 100-300, billed per GiB initialized) the disk hydrates at a known speed instead.
+    volumeInitializationRate: "300"
 {% elsif configuration.cloud == 'gcp' %}
   provider: pd.csi.storage.gke.io
   parameters:
