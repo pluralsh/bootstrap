@@ -1,6 +1,6 @@
 # Plural devboxes: a node pool for Agent Substrate's gVisor workers, the bucket Substrate keeps actor snapshots in,
-# and the Workload Identity service accounts that reach it. Devbox homes are Persistent Disks in the pool's zone. The
-# services in bootstrap/devbox install Substrate and the DevboxRunner on top.
+# and the Workload Identity service accounts that reach it. Devbox homes are Persistent Disks, each in one of the
+# pool's zones. The services in bootstrap/devbox install Substrate and the DevboxRunner on top.
 
 variable "devbox_enabled" {
   type    = bool
@@ -12,7 +12,7 @@ variable "devbox_machine_type" {
   default = "n2-standard-8"
 }
 
-# gVisor snapshots need a single CPU model across the pool, so it runs in one zone on one CPU platform.
+# gVisor snapshots need a single CPU model across the pool, so every zone runs Ice Lake, the newest N2 platform.
 variable "devbox_min_cpu_platform" {
   type    = string
   default = "Intel Ice Lake"
@@ -39,25 +39,19 @@ locals {
   } : {}
 }
 
-data "google_compute_zones" "devbox" {
-  project = var.project_id
-  region  = var.region
-}
-
 resource "google_container_node_pool" "devbox" {
   count              = local.devbox
   name               = "devbox"
   project            = var.project_id
   location           = var.region
   cluster            = module.gke.name
-  node_locations     = [data.google_compute_zones.devbox.names[0]]
-  initial_node_count = 1
+  initial_node_count = 0
 
-  # Block homes make the deployment operator run a WorkerPool per zone of the nodes matching the pool's label, or
-  # of every node before one does. The pool always keeps a node, so the operator finds its zone rather than the
-  # zones of the other pools, where no devbox node can start. The runner's minimum worker needs a whole node anyway.
+  # The pool spans the cluster's zones. Block homes make the deployment operator run a WorkerPool per zone of the
+  # nodes matching the pool's label, or of every node before one does, and the autoscaler adds a node in whichever of
+  # those zones a worker is pinned to.
   autoscaling {
-    total_min_node_count = 1
+    total_min_node_count = 0
     total_max_node_count = var.devbox_max_nodes
     location_policy      = "ANY"
   }
