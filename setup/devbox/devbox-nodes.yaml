@@ -37,7 +37,8 @@ spec:
     # startup taint (console rejects an empty configuration value, so diskModel is left out)
     diskModel: "Elastic Block Store"
     dataDiskSize: 200Gi
-    # one type, since gVisor snapshots need a single CPU model; it must support nested virtualization
+    # one type, since sandbox snapshots need a single CPU model; it must support nested virtualization, which microvm
+    # sandboxes need
     instanceType: m7i.2xlarge
     # caps the pool at 5 of those nodes
     maxCpu: "40"
@@ -45,7 +46,8 @@ spec:
     [[- if eq .Provider "azure" ]]
     # also holds /var/lib/ate
     bootDiskSize: "250"
-    # one size, since gVisor snapshots need a single CPU model; Dsv5 supports nested virtualization
+    # one size, since sandbox snapshots need a single CPU model; Dsv5 supports the nested virtualization microvm
+    # sandboxes need
     instanceType: Standard_D8s_v5
     # caps the pool at 5 of those nodes
     maxCpu: "40"

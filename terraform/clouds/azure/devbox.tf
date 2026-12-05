@@ -1,4 +1,4 @@
-# Plural devboxes: node auto-provisioning (AKS's managed Karpenter) for Agent Substrate's gVisor workers, the storage
+# Plural devboxes: node auto-provisioning (AKS's managed Karpenter) for Agent Substrate's microvm workers, the storage
 # account Substrate keeps actor snapshots in, and the Workload Identity identities that reach it. Devbox homes are Azure
 # managed disks. The services in bootstrap/devbox add the devbox NodePool and AKSNodeClass, Substrate and the
 # DevboxRunner on top. Needs workload_identity_enabled.

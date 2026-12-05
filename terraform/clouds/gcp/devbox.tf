@@ -1,4 +1,4 @@
-# Plural devboxes: a node pool for Agent Substrate's gVisor workers, the bucket Substrate keeps actor snapshots in,
+# Plural devboxes: a node pool for Agent Substrate's microvm workers, the bucket Substrate keeps actor snapshots in,
 # and the Workload Identity service accounts that reach it. Devbox homes are Persistent Disks, each in one of the
 # pool's zones. The services in bootstrap/devbox install Substrate and the DevboxRunner on top.
 
@@ -12,7 +12,8 @@ variable "devbox_machine_type" {
   default = "n2-standard-8"
 }
 
-# gVisor snapshots need a single CPU model across the pool, so every zone runs Ice Lake, the newest N2 platform.
+# Sandbox snapshots need a single CPU model across the pool, so every zone runs Ice Lake, the newest N2 platform. It
+# supports nested virtualization, which microvm sandboxes need.
 variable "devbox_min_cpu_platform" {
   type    = string
   default = "Intel Ice Lake"
@@ -76,7 +77,7 @@ resource "google_container_node_pool" "devbox" {
 
     taint {
       key    = "ate.dev/sandboxClass"
-      value  = "gvisor"
+      value  = "microvm"
       effect = "NO_SCHEDULE"
     }
 
@@ -85,6 +86,12 @@ resource "google_container_node_pool" "devbox" {
       key    = "plural.sh/devbox-disk"
       value  = "pending"
       effect = "NO_SCHEDULE"
+    }
+
+    # microvm sandboxes run under KVM inside the node
+    advanced_machine_features {
+      threads_per_core             = 0
+      enable_nested_virtualization = true
     }
 
     workload_metadata_config {

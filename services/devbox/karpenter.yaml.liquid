@@ -15,7 +15,7 @@ spec:
 {% endfor %}
   securityGroupSelectorTerms:
   - id: {{ imports["mgmt"].devbox_node_security_group_id }}
-  # Lets the pool run microvm sandboxes as well as gVisor. Karpenter only picks instance types that support it.
+  # microvm sandboxes run under KVM inside the instance. Karpenter only picks instance types that support it.
   cpuOptions:
     nestedVirtualization: enabled
   metadataOptions:
@@ -49,8 +49,8 @@ spec:
   # also holds /var/lib/ate
   osDiskSizeGB: {{ configuration.bootDiskSize }}
   osDiskType: Managed
-  # Azure has no nested virtualization switch: the VM size brings it, and Trusted Launch takes it away. With it the pool
-  # can run microvm sandboxes as well as gVisor.
+  # Azure has no nested virtualization switch: the VM size brings it, and Trusted Launch takes it away. microvm
+  # sandboxes run under KVM inside the VM, so it stays off.
   security:
     trustedLaunch:
       secureBoot: false
@@ -84,7 +84,7 @@ spec:
         name: {{ configuration.pool }}
       taints:
       - key: ate.dev/sandboxClass
-        value: gvisor
+        value: microvm
         effect: NoSchedule
       # lifted by devbox-disk-prep once /var/lib/ate is ready
       startupTaints:
@@ -103,8 +103,8 @@ spec:
       - key: karpenter.sh/capacity-type
         operator: In
         values: ["on-demand"]
-      # one instance type, since gVisor snapshots need a single CPU model across the pool; it must support nested
-      # virtualization
+      # one instance type, since sandbox snapshots need a single CPU model across the pool; it must support nested
+      # virtualization for microvm sandboxes
       - key: node.kubernetes.io/instance-type
         operator: In
         values: ["{{ configuration.instanceType }}"]
