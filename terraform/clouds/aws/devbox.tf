@@ -5,8 +5,8 @@
 #
 # Karpenter rather than a managed node group: a node group spanning zones is one Auto Scaling group whose zone the
 # cluster autoscaler can't choose, while Karpenter launches each node in the zone its pending worker needs. It also
-# turns on nested virtualization, which EKS drops from managed node groups' launch templates, so the pool can run
-# microvm sandboxes as well as gVisor.
+# turns on nested virtualization, which EKS drops from managed node groups' launch templates and microvm sandboxes
+# need.
 
 variable "devbox_enabled" {
   type    = bool

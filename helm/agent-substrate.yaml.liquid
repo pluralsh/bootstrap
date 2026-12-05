@@ -42,6 +42,16 @@ block:
     skuName: Premium_LRS
 {% endif %}
 
+# Devboxes run as microVMs (DevboxRunner sandboxClass: microvm). Their assets (Cloud Hypervisor, virtiofsd, the Kata
+# kernel and rootfs) are staged by a post-install Job, running as ate-api-server, into the snapshot bucket under
+# microvm-assets/, which atelet fetches them from. The mgmt stack grants ate-api-server's identity write access to the
+# bucket.
+sandboxConfigs:
+  microvm:
+    enabled: true
+assetStaging:
+  enabled: true
+
 {% if configuration.cloud == 'aws' %}
 # ate-api-server and atelet reach S3 through EKS Pod Identity associations made by the mgmt stack.
 objectStore:
