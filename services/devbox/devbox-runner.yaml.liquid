@@ -20,9 +20,11 @@ spec:
     max: full
   browser:
     enabled: true
-  # each devbox's /home/dev is its own cloud disk from agent-substrate's block driver, in one zone
+  # Each devbox's /home/dev is its own cloud disk from agent-substrate's block driver, in one zone. volumeMode Block
+  # attaches it to the microVM as a raw device (device-mapper) instead of mounting a filesystem on the node.
   home:
     storage: Block
+    volumeMode: Block
   resources:
     cpu: "2"
     memory: 4Gi
@@ -33,7 +35,8 @@ spec:
       maxReplicas: {{ configuration.maxWorkers }}
       spareInstances: 1
     diskSize: {{ configuration.diskSize }}
-    sandboxClass: gvisor
+    # microVMs (Cloud Hypervisor under KVM), which need nested virtualization on the pool's nodes
+    sandboxClass: microvm
     nodeSelector:
       plural.sh/devbox-pool: {{ configuration.pool }}
     tolerations:
