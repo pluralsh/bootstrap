@@ -1,3 +1,5 @@
+data "aws_region" "current" {}
+
 # Karpenter for general mgmt capacity and (when enabled) the devbox NodePool. IAM, Pod Identity, the interruption
 # queue and the shared node role live here; Helm is setup/karpenter.yaml, the default NodePool is
 # services/karpenter/default.yaml.liquid, and the devbox pool stays in services/devbox.
@@ -66,4 +68,38 @@ output "devbox_subnet_ids" {
 
 output "devbox_node_security_group_id" {
   value = module.eks.node_security_group_id
+}
+
+# Karpenter EC2 is outside TF state. depends_on eks/karpenter so this resource is destroyed first and the
+# provisioner clears those instances before the node security group / VPC tear down.
+resource "null_resource" "karpenter_destroy_cleanup" {
+  triggers = {
+    cluster_name = var.cluster_name
+    region       = data.aws_region.current.name
+  }
+
+  depends_on = [module.eks, module.karpenter]
+
+  provisioner "local-exec" {
+    when = destroy
+
+    command = <<-EOT
+      set -euo pipefail
+
+      cluster_name="${self.triggers.cluster_name}"
+      region="${self.triggers.region}"
+      instance_ids="$(aws ec2 describe-instances \
+        --region "$region" \
+        --filters "Name=tag:kubernetes.io/cluster/$cluster_name,Values=owned" "Name=tag-key,Values=karpenter.sh/nodepool" "Name=instance-state-name,Values=pending,running,stopping,stopped" \
+        --query 'Reservations[].Instances[].InstanceId' \
+        --output text)"
+
+      if [ -z "$instance_ids" ] || [ "$instance_ids" = "None" ]; then
+        exit 0
+      fi
+
+      aws ec2 terminate-instances --region "$region" --instance-ids $instance_ids >/dev/null
+      aws ec2 wait instance-terminated --region "$region" --instance-ids $instance_ids
+    EOT
+  }
 }

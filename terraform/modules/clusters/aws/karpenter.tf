@@ -31,3 +31,37 @@ resource "aws_ec2_tag" "karpenter_node_sg" {
   key         = "karpenter.sh/discovery"
   value       = module.eks.cluster_name
 }
+
+# Karpenter EC2 is outside TF state. depends_on eks/karpenter so this resource is destroyed first and the
+# provisioner clears those instances before the node security group / VPC tear down.
+resource "null_resource" "karpenter_destroy_cleanup" {
+  triggers = {
+    cluster_name = var.cluster
+    region       = var.region
+  }
+
+  depends_on = [module.eks, module.karpenter]
+
+  provisioner "local-exec" {
+    when = destroy
+
+    command = <<-EOT
+      set -euo pipefail
+
+      cluster_name="${self.triggers.cluster_name}"
+      region="${self.triggers.region}"
+      instance_ids="$(aws ec2 describe-instances \
+        --region "$region" \
+        --filters "Name=tag:kubernetes.io/cluster/$cluster_name,Values=owned" "Name=tag-key,Values=karpenter.sh/nodepool" "Name=instance-state-name,Values=pending,running,stopping,stopped" \
+        --query 'Reservations[].Instances[].InstanceId' \
+        --output text)"
+
+      if [ -z "$instance_ids" ] || [ "$instance_ids" = "None" ]; then
+        exit 0
+      fi
+
+      aws ec2 terminate-instances --region "$region" --instance-ids $instance_ids >/dev/null
+      aws ec2 wait instance-terminated --region "$region" --instance-ids $instance_ids
+    EOT
+  }
+}
