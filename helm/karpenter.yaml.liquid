@@ -1,11 +1,11 @@
-# Karpenter on the management cluster, which runs the devbox node pool. Values reference:
+# Karpenter on the management cluster (default + devbox NodePools). Values reference:
 # https://github.com/aws/karpenter-provider-aws/blob/main/charts/karpenter/values.yaml
 replicas: 2
 
 settings:
   clusterName: {{ imports["mgmt"].cluster_name }}
   clusterEndpoint: {{ imports["mgmt"].cluster_endpoint }}
-  interruptionQueue: {{ imports["mgmt"].devbox_karpenter_queue }}
+  interruptionQueue: {{ imports["mgmt"].karpenter_queue }}
   featureGates:
     # The devbox pool's NodeOverlay tells Karpenter its nodes will have ate.dev/kvm.
     nodeOverlay: true
@@ -13,6 +13,11 @@ settings:
 # the mgmt stack's Pod Identity association grants this ServiceAccount the controller's role
 serviceAccount:
   name: karpenter
+
+# system MNG carries CriticalAddonsOnly so general pods stay on Karpenter NodePools
+tolerations:
+- key: CriticalAddonsOnly
+  operator: Exists
 
 controller:
   resources:

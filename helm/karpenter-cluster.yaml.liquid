@@ -1,0 +1,23 @@
+# Karpenter on workload EKS clusters. Values reference:
+# https://github.com/aws/karpenter-provider-aws/blob/main/charts/karpenter/values.yaml
+replicas: 2
+
+settings:
+  clusterName: {{ cluster.metadata.cluster_name }}
+  clusterEndpoint: {{ cluster.metadata.cluster_endpoint }}
+  interruptionQueue: {{ cluster.metadata.karpenter.queue }}
+
+serviceAccount:
+  name: karpenter
+
+tolerations:
+- key: CriticalAddonsOnly
+  operator: Exists
+
+controller:
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi

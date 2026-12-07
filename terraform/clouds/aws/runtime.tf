@@ -1,5 +1,5 @@
 module "eks_blueprints_addons" {
-  source = "aws-ia/eks-blueprints-addons/aws"
+  source  = "aws-ia/eks-blueprints-addons/aws"
   version = "~> 1.21" #ensure to update this to the latest/desired version
 
   cluster_name      = module.eks.cluster_name
@@ -40,14 +40,9 @@ module "eks_blueprints_addons" {
     }
   }
 
-  # mostly need this module to install the lb controller here.
+  # mostly need this module to install the lb controller here. Capacity is Karpenter (karpenter.tf), not CAS.
   enable_aws_load_balancer_controller = true
-  enable_cluster_autoscaler           = true
-  # the module's default chart lacks the RBAC newer autoscalers need (DRA and VolumeAttachments), which stalls
-  # them before they ever scale
-  cluster_autoscaler = {
-    chart_version = "9.60.0"
-  }
+  enable_cluster_autoscaler           = false
   enable_metrics_server               = true
 
   depends_on = [
@@ -70,7 +65,7 @@ module "vpc_cni_irsa_role" {
 
   oidc_providers = {
     main = {
-      provider_arn = module.eks.oidc_provider_arn
+      provider_arn               = module.eks.oidc_provider_arn
       namespace_service_accounts = ["kube-system:aws-node"]
     }
   }
@@ -85,7 +80,7 @@ module "ebs_csi_irsa_role" {
 
   oidc_providers = {
     main = {
-      provider_arn = module.eks.oidc_provider_arn
+      provider_arn               = module.eks.oidc_provider_arn
       namespace_service_accounts = ["kube-system:ebs-csi-controller-sa"]
     }
   }

@@ -13,26 +13,6 @@ data "aws_partition" "current" {}
 locals {
   cluster_admin_policy = "arn:${data.aws_partition.current.partition}:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
   stacks_arn           = "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.cluster_name}-plrl-stacks"
-
-  bg_taint = [
-    {
-      key    = "platform.plural.sh/draining"
-      value  = "true"
-      effect = "NO_SCHEDULE"
-    }
-  ]
-
-  node_pool_add = {
-    (local.active_node_group) = {
-      cluster_version = var.kubernetes_version,
-      taints = local.upgrading ? local.bg_taint : [],
-    },
-    (local.drain_node_group) =  {
-      cluster_version = var.next_kubernetes_version,
-    }
-  }
-
-  full_node_groups = {for k, v in var.managed_node_groups: k => merge(v, try(lookup(local.node_pool_add, k), {})) if k != local.drain_node_group || local.upgrading == true}
 }
 
 module "eks" {
@@ -50,14 +30,14 @@ module "eks" {
 
   create_kms_key = true
 
-  # Access entries only, no aws-auth ConfigMap. EKS creates the managed node groups' entries; Karpenter's devbox node
-  # role gets one from its module (devbox.tf).
+  # Access entries only, no aws-auth ConfigMap. EKS creates the managed node groups' entries; Karpenter's node role
+  # gets one from its module (karpenter.tf).
   authentication_mode                      = "API"
   enable_cluster_creator_admin_permissions = false
 
   access_entries = {
     admin = {
-      principal_arn  = var.admin_arn
+      principal_arn = var.admin_arn
       type          = "STANDARD"
       policy_associations = {
         admin = {
@@ -99,11 +79,17 @@ module "eks" {
     }
   }
 
-  # EKS Managed Node Group(s)
-  eks_managed_node_group_defaults = var.node_group_defaults
-  eks_managed_node_groups = local.full_node_groups
+  node_security_group_tags = {
+    "karpenter.sh/discovery" = var.cluster_name
+  }
+
+  # Small system MNG for Karpenter and other CriticalAddonsOnly workloads; general capacity is Karpenter NodePools.
+  eks_managed_node_group_defaults = merge(var.node_group_defaults, {
+    cluster_version = var.next_kubernetes_version
+  })
+  eks_managed_node_groups = var.managed_node_groups
 
   create_cloudwatch_log_group = var.create_cloudwatch_log_group
 
-  depends_on = [ module.vpc.nat_ids ] # This ensures that the VPC NAT gateways are created before the EKS cluster
+  depends_on = [module.vpc.nat_ids] # This ensures that the VPC NAT gateways are created before the EKS cluster
 }

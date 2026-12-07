@@ -1,7 +1,7 @@
 data "aws_availability_zones" "available" {}
 
 module "vpc" {
-  source = "terraform-aws-modules/vpc/aws"
+  source  = "terraform-aws-modules/vpc/aws"
   version = "~> 5.4"
 
   name                        = local.vpc_name
@@ -25,5 +25,7 @@ module "vpc" {
   private_subnet_tags = {
     "kubernetes.io/cluster/${var.cluster_name}" = "shared"
     "kubernetes.io/role/internal-elb"           = "1"
+    # Karpenter discovery; EC2NodeClasses can also select subnets by id from stack outputs
+    "karpenter.sh/discovery" = var.cluster_name
   }
 }

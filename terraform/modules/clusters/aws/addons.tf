@@ -1,5 +1,5 @@
 module "addons" {
-  source = "aws-ia/eks-blueprints-addons/aws"
+  source  = "aws-ia/eks-blueprints-addons/aws"
   version = "~> 1.12" #ensure to update this to the latest/desired version
 
   cluster_name      = module.eks.cluster_name
@@ -9,7 +9,7 @@ module "addons" {
 
   eks_addons = {
     aws-ebs-csi-driver = {
-      most_recent = true
+      most_recent              = true
       service_account_role_arn = module.ebs_csi_irsa_role.iam_role_arn
       configuration_values = jsonencode({
         defaultStorageClass = {
@@ -21,7 +21,7 @@ module "addons" {
       most_recent = true
     }
     vpc-cni = {
-      most_recent = true
+      most_recent              = true
       service_account_role_arn = module.vpc_cni_irsa_role.iam_role_arn
     }
     kube-proxy = {
@@ -33,15 +33,15 @@ module "addons" {
     }
   }
 
-  # mostly need this module to install the lb controller here.
-  enable_aws_load_balancer_controller    = true
-  enable_cluster_autoscaler              = true
+  # mostly need this module to install the lb controller here. Capacity is Karpenter (karpenter.tf), not CAS.
+  enable_aws_load_balancer_controller = true
+  enable_cluster_autoscaler           = false
 
   create_kubernetes_resources = false
 }
 
 module "vpc_cni_irsa_role" {
-  source = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
+  source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
   version = "~> 5.33"
 
   role_name             = "${module.eks.cluster_name}-vpc-cni"
@@ -62,7 +62,7 @@ module "vpc_cni_irsa_role" {
 }
 
 module "ebs_csi_irsa_role" {
-  source = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
+  source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
   version = "~> 5.33"
 
   role_name             = "${module.eks.cluster_name}-ebs-csi"
@@ -77,7 +77,7 @@ module "ebs_csi_irsa_role" {
 }
 
 module "externaldns_irsa_role" {
-  source = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
+  source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
   version = "~> 5.33"
 
   role_name                  = "${module.eks.cluster_name}-externaldns"
@@ -86,10 +86,10 @@ module "externaldns_irsa_role" {
 
   oidc_providers = {
     main = {
-      provider_arn               = module.eks.oidc_provider_arn
+      provider_arn = module.eks.oidc_provider_arn
       namespace_service_accounts = [
-        "plural-runtime:external-dns", 
-        "external-dns:external-dns", 
+        "plural-runtime:external-dns",
+        "external-dns:external-dns",
         "cert-manager:cert-manager"
       ]
     }

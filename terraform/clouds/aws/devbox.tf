@@ -1,7 +1,7 @@
-# Plural devboxes: Karpenter, which runs the node pool for Agent Substrate's workers, the bucket Substrate keeps
-# actor snapshots in, and the EKS Pod Identity roles ate-api-server and atelet reach it with. Devbox homes are EBS
-# volumes from the EBS CSI driver, snapshotted through the snapshot-controller add-on (runtime.tf). The services in bootstrap/devbox install Karpenter, Substrate and the DevboxRunner on top;
-# the devbox NodePool and EC2NodeClass are in services/devbox.
+# Plural devboxes: the bucket Substrate keeps actor snapshots in, and the EKS Pod Identity roles ate-api-server and
+# atelet reach it with. Devbox homes are EBS volumes from the EBS CSI driver, snapshotted through the
+# snapshot-controller add-on (runtime.tf). Karpenter (karpenter.tf) runs the devbox NodePool; the NodePool and
+# EC2NodeClass are in services/devbox.
 #
 # Karpenter rather than a managed node group: a node group spanning zones is one Auto Scaling group whose zone the
 # cluster autoscaler can't choose, while Karpenter launches each node in the zone its pending worker needs. It also
@@ -16,29 +16,6 @@ variable "devbox_enabled" {
 locals {
   devbox       = var.devbox_enabled ? 1 : 0
   devbox_roles = var.devbox_enabled ? toset(["ate-api-server", "atelet"]) : toset([])
-}
-
-module "devbox_karpenter" {
-  count   = local.devbox
-  source  = "terraform-aws-modules/eks/aws//modules/karpenter"
-  version = "~> 20.37"
-
-  cluster_name          = module.eks.cluster_name
-  enable_v1_permissions = true
-
-  namespace                       = "karpenter"
-  service_account                 = "karpenter"
-  create_pod_identity_association = true
-
-  queue_name = substr("${var.cluster_name}-karpenter", 0, 80)
-
-  node_iam_role_name            = substr("${var.cluster_name}-devbox", 0, 64)
-  node_iam_role_use_name_prefix = false
-  # Karpenter's nodes authenticate their kubelet through this access entry; without it they launch but never register.
-  create_access_entry = true
-  node_iam_role_additional_policies = {
-    AmazonSSMManagedInstanceCore = "arn:${data.aws_partition.current.partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
-  }
 }
 
 resource "aws_s3_bucket" "devbox" {
@@ -110,20 +87,4 @@ resource "aws_eks_pod_identity_association" "devbox" {
 
 output "devbox_snapshot_location" {
   value = try("s3://${aws_s3_bucket.devbox[0].id}/substrate/", "")
-}
-
-output "devbox_karpenter_queue" {
-  value = try(module.devbox_karpenter[0].queue_name, "")
-}
-
-output "devbox_node_role" {
-  value = try(module.devbox_karpenter[0].node_iam_role_name, "")
-}
-
-output "devbox_subnet_ids" {
-  value = join(",", module.vpc.private_subnets)
-}
-
-output "devbox_node_security_group_id" {
-  value = module.eks.node_security_group_id
 }

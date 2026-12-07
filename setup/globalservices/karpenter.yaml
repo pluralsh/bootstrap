@@ -1,0 +1,25 @@
+apiVersion: deployments.plural.sh/v1alpha1
+kind: GlobalService
+metadata:
+  name: karpenter
+  namespace: infra
+spec:
+  distro: EKS
+  mgmt: false
+  template:
+    name: karpenter
+    namespace: karpenter
+    protect: true
+    helm:
+      version: "1.13.0"
+      chart: karpenter
+      url: oci://public.ecr.aws/karpenter
+      valuesFiles:
+      - karpenter-cluster.yaml.liquid
+    git:
+      folder: helm
+      ref: main
+    repositoryRef:
+      kind: GitRepository
+      name: infra
+      namespace: infra
