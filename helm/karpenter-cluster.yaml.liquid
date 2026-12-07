@@ -3,9 +3,9 @@
 replicas: 2
 
 settings:
-  clusterName: {{ cluster.metadata.cluster_name }}
-  clusterEndpoint: {{ cluster.metadata.cluster_endpoint }}
-  interruptionQueue: {{ cluster.metadata.karpenter.queue }}
+  clusterName: "{{ cluster.metadata.cluster_name }}"
+  clusterEndpoint: "{{ cluster.metadata.cluster_endpoint }}"
+  interruptionQueue: "{{ cluster.metadata.karpenter.queue }}"
 
 serviceAccount:
   name: karpenter
