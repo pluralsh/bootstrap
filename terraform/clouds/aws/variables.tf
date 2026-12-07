@@ -46,13 +46,8 @@ variable "managed_node_groups" {
       labels = {
         "plural.sh/node-pool" = "system"
       }
-      taints = [
-        {
-          key    = "CriticalAddonsOnly"
-          value  = "true"
-          effect = "NO_SCHEDULE"
-        }
-      ]
+      # No CriticalAddonsOnly: plural up installs cert-manager/flux/console via Helm before GitOps
+      # Karpenter exists, so a taint here leaves those pods Pending and fails the bootstrap apply.
     }
   }
 }

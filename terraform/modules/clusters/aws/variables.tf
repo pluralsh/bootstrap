@@ -72,13 +72,8 @@ variable "managed_node_groups" {
       labels = {
         "plural.sh/node-pool" = "system"
       }
-      taints = [
-        {
-          key    = "CriticalAddonsOnly"
-          value  = "true"
-          effect = "NO_SCHEDULE"
-        }
-      ]
+      # No CriticalAddonsOnly during bootstrap: workload/GitOps charts need to schedule before Karpenter
+      # NodePools exist. Keep this group small; general scale still comes from Karpenter.
     }
   }
 }
