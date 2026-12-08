@@ -30,8 +30,12 @@ resource "helm_release" "certmanager" {
   repository       = "https://charts.jetstack.io"
   version          = "v1.17.2"
   create_namespace = true
-  timeout          = 300
+  # Small system MNGs can miss the default wait window; without atomic the chart stays
+  # in-cluster as failed while TF has no state, and plural up's apply retry then errors
+  # with "cannot re-use a name that is still in use".
+  timeout          = 600
   wait             = true
+  atomic           = true
   values = [
     data.local_sensitive_file.certmanager.content
   ]
@@ -94,6 +98,7 @@ resource "helm_release" "console" {
   create_namespace = true
   timeout          = 600
   wait             = true
+  atomic           = true
   values = [
     data.local_sensitive_file.console.content
   ]
