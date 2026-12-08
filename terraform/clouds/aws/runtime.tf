@@ -38,16 +38,63 @@ module "eks_blueprints_addons" {
     snapshot-controller = {
       most_recent = true
     }
+    # EKS addon instead of blueprints helm_release (same non-idempotent Create / plural-up retry issue as ALB).
+    metrics-server = {
+      most_recent = true
+    }
   }
 
-  # mostly need this module to install the lb controller here. Capacity is Karpenter (karpenter.tf), not CAS.
+  # IAM for the LB controller only. Helm is installed idempotently below (same pattern as workload
+  # clusters' create_kubernetes_resources=false + GitOps). Capacity is Karpenter (karpenter.tf), not CAS.
   enable_aws_load_balancer_controller = true
   enable_cluster_autoscaler           = false
-  enable_metrics_server               = true
+  enable_metrics_server               = false
+  create_kubernetes_resources         = false
 
   depends_on = [
     module.eks,
   ]
+}
+
+# Day-0 ALB controller for mgmt (console/traefik LoadBalancers). helm upgrade --install survives
+# plural-cli's terraform apply retry; terraform helm_release Create does not.
+resource "null_resource" "aws_load_balancer_controller" {
+  triggers = {
+    cluster_name  = module.eks.cluster_name
+    region        = data.aws_region.current.name
+    role_arn      = module.eks_blueprints_addons.aws_load_balancer_controller.iam_role_arn
+    chart_version = "1.7.1"
+  }
+
+  depends_on = [
+    module.eks,
+    module.eks_blueprints_addons,
+  ]
+
+  provisioner "local-exec" {
+    interpreter = ["/bin/bash", "-ce"]
+    command     = <<-EOT
+      set -euo pipefail
+      cluster_name="${self.triggers.cluster_name}"
+      region="${self.triggers.region}"
+      role_arn="${self.triggers.role_arn}"
+      chart_version="${self.triggers.chart_version}"
+      kubeconfig="$(mktemp)"
+      trap 'rm -f "$kubeconfig"' EXIT
+      aws eks update-kubeconfig --name "$cluster_name" --region "$region" --kubeconfig "$kubeconfig" >/dev/null
+      export KUBECONFIG="$kubeconfig"
+      helm repo add eks https://aws.github.io/eks-charts >/dev/null 2>&1 || true
+      helm repo update eks >/dev/null
+      helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-controller \
+        --namespace kube-system \
+        --version "$chart_version" \
+        --set clusterName="$cluster_name" \
+        --set serviceAccount.create=true \
+        --set serviceAccount.name=aws-load-balancer-controller-sa \
+        --set "serviceAccount.annotations.eks\.amazonaws\.com/role-arn=$role_arn" \
+        --wait --timeout 10m
+    EOT
+  }
 }
 
 module "vpc_cni_irsa_role" {
