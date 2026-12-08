@@ -43,7 +43,9 @@ resource "null_resource" "karpenter_destroy_cleanup" {
   depends_on = [module.eks, module.karpenter]
 
   provisioner "local-exec" {
-    when = destroy
+    when        = destroy
+    # /bin/sh is dash on Debian/Ubuntu and rejects `set -o pipefail`
+    interpreter = ["/bin/bash", "-c"]
 
     command = <<-EOT
       set -euo pipefail
