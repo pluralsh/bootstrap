@@ -3,8 +3,9 @@
 # Bootstrap-only (use_cli=true). Stacks set use_cli=false and skip these.
 
 locals {
-  console_values = var.use_cli ? yamldecode(data.local_sensitive_file.console[0].content) : {}
-  runtime_values = var.use_cli ? yamldecode(data.local_sensitive_file.runtime[0].content) : {}
+  # try() avoids [0] errors when use_cli=false (count=0) and keeps types consistent.
+  console_values = yamldecode(try(data.local_sensitive_file.console[0].content, "{}"))
+  runtime_values = yamldecode(try(data.local_sensitive_file.runtime[0].content, "{}"))
 }
 
 resource "kubernetes_namespace" "infra" {
