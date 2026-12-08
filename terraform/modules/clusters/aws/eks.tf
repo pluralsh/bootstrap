@@ -33,6 +33,16 @@ module "eks" {
       type        = "ingress"
       self        = true
     }
+    # EKS metrics-server addon listens on 10251; without this, apiserver cannot
+    # reach the extension API and Traefik HPAs stay Failed (memory <unknown>).
+    ingress_cluster_metrics_server = {
+      description                   = "Cluster API to metrics-server"
+      protocol                      = "tcp"
+      from_port                     = 10251
+      to_port                       = 10251
+      type                          = "ingress"
+      source_cluster_security_group = true
+    }
   }
 
   node_security_group_tags = {
