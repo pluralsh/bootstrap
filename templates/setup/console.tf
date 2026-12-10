@@ -1,5 +1,9 @@
+// Bootstrap-only installs for `plural up` (use_cli=true). Stacks set use_cli=false
+// so they never evaluate local helm/temp files that are missing in stack jobs.
 // leave this resource static, if you want to modify console values, do it in the generated helm values directly instead.
 resource "null_resource" "console" {
+  count = var.use_cli ? 1 : 0
+
   provisioner "local-exec" {
     command     = "plural cd control-plane-values --name {{ .Cluster }} --dsn \"${module.mgmt.db_url}\" --domain {{ .Subdomain }} --file console.yaml"
     working_dir = "${path.module}/../../temp/helm"
@@ -7,39 +11,51 @@ resource "null_resource" "console" {
 }
 
 data "local_sensitive_file" "certmanager" {
+  count    = var.use_cli ? 1 : 0
   filename = "${path.module}/../../helm/certmanager.yaml"
 }
 
 data "local_sensitive_file" "flux" {
+  count    = var.use_cli ? 1 : 0
   filename = "${path.module}/../../helm/flux.yaml"
 }
 
 data "local_sensitive_file" "runtime" {
+  count    = var.use_cli ? 1 : 0
   filename = "${path.module}/../../temp/helm/runtime.yaml"
 }
 
 data "local_sensitive_file" "console" {
+  count      = var.use_cli ? 1 : 0
   filename   = "${path.module}/../../temp/helm/console.yaml"
   depends_on = [null_resource.console]
 }
 
 resource "helm_release" "certmanager" {
+  count = var.use_cli ? 1 : 0
+
   name             = "cert-manager"
   namespace        = "cert-manager"
   chart            = "cert-manager"
   repository       = "https://charts.jetstack.io"
   version          = "v1.17.2"
   create_namespace = true
-  timeout          = 300
+  # Small system MNGs can miss the default wait window; without atomic the chart stays
+  # in-cluster as failed while TF has no state, and plural up's apply retry then errors
+  # with "cannot re-use a name that is still in use".
+  timeout          = 600
   wait             = true
+  atomic           = true
   values = [
-    data.local_sensitive_file.certmanager.content
+    data.local_sensitive_file.certmanager[0].content
   ]
 
   depends_on = [module.mgmt.cluster, module.mgmt.ready]
 }
 
 resource "helm_release" "flux" {
+  count = var.use_cli ? 1 : 0
+
   name             = "flux"
   namespace        = "flux"
   chart            = "flux2"
@@ -49,7 +65,7 @@ resource "helm_release" "flux" {
   timeout          = 300
   wait             = false
   values = [
-    data.local_sensitive_file.flux.content
+    data.local_sensitive_file.flux[0].content
   ]
 
   depends_on = [module.mgmt.cluster]
@@ -67,6 +83,8 @@ locals {
 }
 {{ end }}
 resource "helm_release" "runtime" {
+  count = var.use_cli ? 1 : 0
+
   name             = "runtime"
   namespace        = "plural-runtime"
   chart            = "runtime"
@@ -76,7 +94,7 @@ resource "helm_release" "runtime" {
   timeout          = 300
   wait             = false
   values = [
-    data.local_sensitive_file.runtime.content,
+    data.local_sensitive_file.runtime[0].content,
 {{- if eq .Provider "aws" }}
     yamlencode(local.runtime_vpc_values),
 {{- end }}
@@ -86,6 +104,8 @@ resource "helm_release" "runtime" {
 }
 
 resource "helm_release" "console" {
+  count = var.use_cli ? 1 : 0
+
   name             = "console"
   namespace        = "plrl-console"
   chart            = "console"
@@ -94,8 +114,9 @@ resource "helm_release" "console" {
   create_namespace = true
   timeout          = 600
   wait             = true
+  atomic           = true
   values = [
-    data.local_sensitive_file.console.content
+    data.local_sensitive_file.console[0].content
   ]
 
   depends_on = [module.mgmt.cluster, helm_release.runtime, module.mgmt.db_url]

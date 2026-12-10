@@ -9,12 +9,12 @@ variable "db_name" {
 }
 
 variable "db_storage" {
-  type = number
+  type    = number
   default = 20
 }
 
 variable "postgres_vsn" {
-  type = string
+  type    = string
   default = "14"
 }
 
@@ -36,18 +36,18 @@ variable "next_kubernetes_version" {
 
 variable "managed_node_groups" {
   type = any
+  # Bootstrap plane only: Karpenter and other CriticalAddonsOnly pods. General capacity is Karpenter NodePools.
   default = {
-    green = {
+    system = {
       use_name_prefix = true
-      desired_size   = 3
-      min_size        = 0
-      max_size        = 10
-    }
-    blue = {
-      use_name_prefix = true
-      desired_size   = 3
-      min_size        = 0
-      max_size        = 10
+      desired_size    = 2
+      min_size        = 2
+      max_size        = 3
+      labels = {
+        "plural.sh/node-pool" = "system"
+      }
+      # No CriticalAddonsOnly: plural up installs cert-manager/flux/console via Helm before GitOps
+      # Karpenter exists, so a taint here leaves those pods Pending and fails the bootstrap apply.
     }
   }
 }
@@ -88,7 +88,7 @@ variable "deletion_protection" {
 }
 
 variable "backup_retention_period" {
-  type = number
+  type    = number
   default = 7
 }
 
@@ -104,10 +104,10 @@ variable "node_group_defaults" {
       {
         device_name = "/dev/xvda"
         ebs = {
-          volume_size = 50
-          volume_type = "gp3"
+          volume_size           = 50
+          volume_type           = "gp3"
           delete_on_termination = true
-          encrypted = true
+          encrypted             = true
         }
       }
     ]
@@ -116,16 +116,16 @@ variable "node_group_defaults" {
 }
 
 variable "create_cloudwatch_log_group" {
-  type = bool
+  type    = bool
   default = false
 }
 
 variable "monitoring_role" {
-  type = string
+  type    = string
   default = ""
 }
 
 variable "additional_kms_administrators" {
-  type = list(string)
-  default = [ ]
+  type    = list(string)
+  default = []
 }

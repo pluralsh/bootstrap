@@ -156,7 +156,7 @@ resource "aws_eks_pod_identity_association" "cloudwatch_pod_identity" {
 }
 
 module "externaldns_irsa_role" {
-  source = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
+  source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
   version = "~> 5.33"
 
   role_name                  = "${var.cluster_name}-externaldns"
@@ -165,7 +165,7 @@ module "externaldns_irsa_role" {
 
   oidc_providers = {
     main = {
-      provider_arn = module.eks.oidc_provider_arn
+      provider_arn               = module.eks.oidc_provider_arn
       namespace_service_accounts = ["external-dns:external-dns", "cert-manager:cert-manager"]
     }
   }

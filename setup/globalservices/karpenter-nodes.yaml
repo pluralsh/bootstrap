@@ -1,0 +1,21 @@
+apiVersion: deployments.plural.sh/v1alpha1
+kind: GlobalService
+metadata:
+  name: karpenter-nodes
+  namespace: infra
+spec:
+  distro: EKS
+  mgmt: false
+  template:
+    name: karpenter-nodes
+    namespace: karpenter
+    protect: true
+    dependencies:
+    - name: karpenter
+    git:
+      ref: main
+      folder: services/karpenter-cluster
+    repositoryRef:
+      kind: GitRepository
+      name: infra
+      namespace: infra

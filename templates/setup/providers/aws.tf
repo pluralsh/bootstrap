@@ -12,7 +12,7 @@ module "mgmt" {
 }
 
 
-# read by the devbox services in bootstrap/devbox through the mgmt stack's outputs
+# read by Karpenter / devbox services through the mgmt stack's outputs
 output "devbox_snapshot_location" {
   value = module.mgmt.devbox_snapshot_location
 }
@@ -25,6 +25,23 @@ output "cluster_endpoint" {
   value = module.mgmt.cluster_endpoint
 }
 
+output "karpenter_queue" {
+  value = module.mgmt.karpenter_queue
+}
+
+output "karpenter_node_role" {
+  value = module.mgmt.karpenter_node_role
+}
+
+output "karpenter_subnet_ids" {
+  value = module.mgmt.karpenter_subnet_ids
+}
+
+output "karpenter_node_security_group_id" {
+  value = module.mgmt.karpenter_node_security_group_id
+}
+
+# Aliases kept for devbox liquid templates
 output "devbox_karpenter_queue" {
   value = module.mgmt.devbox_karpenter_queue
 }

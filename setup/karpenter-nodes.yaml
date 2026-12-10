@@ -1,0 +1,29 @@
+[[- if eq .Provider "aws" ]]
+# Default Karpenter NodePool / EC2NodeClass for general mgmt capacity. The devbox pool is separate
+# (setup/devbox/devbox-nodes.yaml) so nested-virtualization and sandbox taints stay isolated.
+apiVersion: deployments.plural.sh/v1alpha1
+kind: ServiceDeployment
+metadata:
+  name: karpenter-nodes
+  namespace: infra
+spec:
+  name: karpenter-nodes
+  namespace: karpenter
+  git:
+    folder: services/karpenter
+    ref: [[ or .Context.Branch "main" ]]
+  repositoryRef:
+    kind: GitRepository
+    name: infra
+    namespace: infra
+  dependencies:
+  - name: karpenter
+  imports:
+  - stackRef:
+      name: mgmt
+      namespace: infra
+  clusterRef:
+    kind: Cluster
+    name: mgmt
+    namespace: infra
+[[- end ]]
