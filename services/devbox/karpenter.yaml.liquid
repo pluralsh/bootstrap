@@ -6,6 +6,8 @@ metadata:
   name: {{ configuration.pool }}
 spec:
   amiSelectorTerms:
+  # New nodes get the newest AMI. A newer AMI makes existing nodes drift, which the NodePool's Drifted budget below
+  # never acts on: rolling a node that hosts sandboxes is a deliberate act (drain it, then delete the node).
   - alias: al2023@latest
   role: {{ imports["mgmt"].devbox_node_role }}
   subnetSelectorTerms:
@@ -109,7 +111,8 @@ spec:
         operator: In
         values: ["{{ configuration.instanceType }}"]
       # Sandboxes are stateful between snapshots: never expire nodes, and give atelet time to suspend actors when a
-      # node is drained.
+      # node is drained. terminationGracePeriod also lets Karpenter evict pods that carry karpenter.sh/do-not-disrupt
+      # once a disruption starts, so the budgets below are what keeps a node with running sandboxes from being replaced.
       expireAfter: Never
       terminationGracePeriod: 1h
   disruption:
@@ -117,6 +120,10 @@ spec:
     consolidateAfter: 15m
     budgets:
     - nodes: "10%"
+    # Drift (a newer AMI, a changed NodeClass) would replace nodes under running sandboxes, and the 1h grace period
+    # does not stop it: the worker pod is deleted despite do-not-disrupt and its actors revert to their last snapshot.
+    - nodes: "0"
+      reasons: ["Drifted"]
   limits:
     cpu: "{{ configuration.maxCpu }}"
 {% if configuration.cloud == 'aws' %}
