@@ -1,10 +1,10 @@
 locals {
   node_pool_add = {
     (local.active_node_group) = {
-      cluster_version = var.kubernetes_version,
+      version = var.kubernetes_version,
     },
     (local.drain_node_group) = {
-      cluster_version = var.next_kubernetes_version,
+      version = var.next_kubernetes_version,
     }
   }
 
