@@ -1,0 +1,115 @@
+# Least-privilege roles for human groups. None of these grant access to secrets,
+# pods/exec, pods/attach, pods/portforward, impersonation, or RBAC mutation.
+#
+# plrl:reader   - read-only, no secrets. Extend by labelling extra ClusterRoles with
+#                 rbac.plural.sh/aggregate-to-reader: "true" (e.g. for CRD groups).
+# plrl:operator - reader + a narrow set of day-2 actions (restart/delete pods, rerun jobs,
+#                 rollout restart, scale, suspend cronjobs, cordon nodes).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: plrl:reader
+aggregationRule:
+  clusterRoleSelectors:
+    - matchLabels:
+        rbac.plural.sh/aggregate-to-reader: "true"
+rules: []
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: plrl:reader-base
+  labels:
+    rbac.plural.sh/aggregate-to-reader: "true"
+    rbac.plural.sh/aggregate-to-operator: "true"  # operator inherits all reader rules
+rules:
+  # Core group is enumerated explicitly: "*" would include secrets.
+  - apiGroups: [""]
+    resources:
+      - configmaps
+      - endpoints
+      - events
+      - limitranges
+      - namespaces
+      - nodes
+      - persistentvolumeclaims
+      - persistentvolumes
+      - pods
+      - pods/log
+      - replicationcontrollers
+      - resourcequotas
+      - serviceaccounts
+      - services
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["autoscaling"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["policy"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["discovery.k8s.io", "events.k8s.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  # Plural + common platform CRDs (no secret-bearing kinds).
+  - apiGroups: ["deployments.plural.sh", "platform.plural.sh"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: plrl:operator
+aggregationRule:
+  clusterRoleSelectors:
+    - matchLabels:
+        rbac.plural.sh/aggregate-to-operator: "true"
+rules: []
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: plrl:operator-actions
+  labels:
+    rbac.plural.sh/aggregate-to-operator: "true"
+rules:
+  # Restart / evict workloads.
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["delete", "deletecollection"]
+  - apiGroups: [""]
+    resources: ["pods/eviction"]
+    verbs: ["create"]
+  # Re-run / clean up jobs.
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "delete", "deletecollection"]
+  # Suspend/resume cronjobs.
+  - apiGroups: ["batch"]
+    resources: ["cronjobs"]
+    verbs: ["patch"]
+  # Rollout restart and scale; no create/delete of controllers.
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets"]
+    verbs: ["patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale", "statefulsets/scale", "replicasets/scale"]
+    verbs: ["get", "patch"]
+  # Cordon/uncordon (drain uses eviction above).
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["patch"]
