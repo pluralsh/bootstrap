@@ -1,15 +1,10 @@
 locals {
-  node_pool_add = {
-    (local.active_node_group) = {
-      cluster_version = var.kubernetes_version,
-    },
-    (local.drain_node_group) = {
-      cluster_version = var.next_kubernetes_version,
-    }
-  }
-
+  # Pools are replaced, never upgraded in place. An empty version leaves it unmanaged: GKE creates
+  # each pool at the control plane version, which is the next version by the time the drain pool is
+  # added, and Terraform never updates it. A short version like "1.37" would differ from the full one
+  # in state on every apply and could roll the active pool to a newer patch.
   full_node_pools = {
-    for k, v in var.node_pools : k => merge(v, try(lookup(local.node_pool_add, k), {}))
+    for k, v in var.node_pools : k => merge({ version = "" }, v)
     if k != local.drain_node_group || local.upgrading == true
   }
 
