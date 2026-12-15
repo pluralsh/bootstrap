@@ -1,12 +1,16 @@
-# This file should not be commited to repository.
+# This file should not be committed to the repository.
 # GCP uses the kubernetes.bootstrap provider.
+# Bootstrap-only (use_cli=true). Stacks set use_cli=false and skip these.
 
 locals {
-  console_values = yamldecode(data.local_sensitive_file.console.content)
-  runtime_values = yamldecode(data.local_sensitive_file.runtime.content)
+  # try() avoids [0] errors when use_cli=false (count=0) and keeps types consistent.
+  console_values = yamldecode(try(data.local_sensitive_file.console[0].content, "{}"))
+  runtime_values = yamldecode(try(data.local_sensitive_file.runtime[0].content, "{}"))
 }
 
 resource "kubernetes_namespace" "infra" {
+  count = var.use_cli ? 1 : 0
+
   metadata {
     name = "infra"
   }
@@ -15,9 +19,11 @@ resource "kubernetes_namespace" "infra" {
 }
 
 resource "kubernetes_secret" "console_config" {
+  count = var.use_cli ? 1 : 0
+
   metadata {
     name      = "console-config"
-    namespace = kubernetes_namespace.infra.metadata[0].name
+    namespace = kubernetes_namespace.infra[0].metadata[0].name
   }
 
   type = "Opaque"
@@ -53,10 +59,11 @@ resource "kubernetes_secret" "console_config" {
 }
 
 resource "kubernetes_secret" "runtime_config" {
+  count = var.use_cli ? 1 : 0
 
   metadata {
     name      = "runtime-config"
-    namespace = kubernetes_namespace.infra.metadata[0].name
+    namespace = kubernetes_namespace.infra[0].metadata[0].name
   }
 
   type = "Opaque"

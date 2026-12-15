@@ -1,5 +1,5 @@
 variable "cluster" {
-  type = string
+  type    = string
   default = "plural"
 }
 
@@ -12,17 +12,17 @@ variable "tier" {
 }
 
 variable "region" {
-  type = string
+  type    = string
   default = "us-east-2"
 }
 
 variable "public" {
-  type = bool
+  type    = bool
   default = true
 }
 
 variable "kubernetes_version" {
-  type = string
+  type    = string
   default = "1.37"
 }
 
@@ -49,10 +49,10 @@ variable "node_group_defaults" {
       {
         device_name = "/dev/xvda"
         ebs = {
-          volume_size = 50
-          volume_type = "gp3"
+          volume_size           = 50
+          volume_type           = "gp3"
           delete_on_termination = true
-          encrypted = true
+          encrypted             = true
         }
       }
     ]
@@ -62,12 +62,18 @@ variable "node_group_defaults" {
 
 variable "managed_node_groups" {
   type = any
+  # Bootstrap plane only: Karpenter and other CriticalAddonsOnly pods. General capacity is Karpenter NodePools.
   default = {
-    green = {
+    system = {
       use_name_prefix = false
-      min_size        = 3
-      max_size        = 10
-      desired_size    = 3
+      min_size        = 2
+      max_size        = 3
+      desired_size    = 2
+      labels = {
+        "plural.sh/node-pool" = "system"
+      }
+      # No CriticalAddonsOnly during bootstrap: workload/GitOps charts need to schedule before Karpenter
+      # NodePools exist. Keep this group small; general scale still comes from Karpenter.
     }
   }
 }
