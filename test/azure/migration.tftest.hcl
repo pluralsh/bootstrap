@@ -223,7 +223,7 @@ run "prevent_preserve_on_new_cluster" {
     target = data.azapi_resource.existing
     values = { exists = false }
   }
-  expect_failures = [var.container_insights_mode]
+  expect_failures = [terraform_data.container_insights]
 }
 
 run "prevent_legacy_auth_upgrade" {

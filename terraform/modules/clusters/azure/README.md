@@ -45,6 +45,8 @@ New clusters use managed identity and a bootstrap-owned collection rule, even wh
 
 Keep explicit overrides set while you need them. Switching from bootstrap-managed monitoring to `"preserve"`, `"external_rule"` or `"disabled"` plans deletion of the owned rule and association. Returning to `"auto"` restores the saved default. Applying `"managed"` retires the legacy keeper, so subsequent `"auto"` runs retain the rule.
 
+If AKS returns 404 while `"auto"` or `"preserve"` is preserving monitoring, Terraform stops because it cannot recover the live add-on settings. Verify the subscription, resource group and cluster name. For an intentional rebuild, explicitly choose `"managed"`, `"external_rule"` or `"disabled"` before planning again.
+
 ## Inspect the migration plan
 
 1. Confirm the account, tenant, subscription, state backend, workspace and lock. Arrange an encrypted, recoverable backend snapshot. Pause concurrent runs and keep stack approval enabled.

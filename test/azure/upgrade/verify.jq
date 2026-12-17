@@ -129,7 +129,12 @@ def verify_owned($root; $scenario; $changes):
 reduce inputs as $event ({};
   ($event["@testrun"] // "" | split("_")) as $parts |
   $parts[-1] as $root |
-  if $event.type == "test_state" and $parts[0] == "old" then
+  # Terraform verifies expect_failures and can emit diagnostics and partial plans even on success.
+  if $parts[0] == "missing" then
+    if $event.type == "test_run" and $event.test_run.status == "pass" then
+      .results[$root].missing = "\($root): blocked silent recovery without Container Insights"
+    else . end
+  elif $event.type == "test_state" and $parts[0] == "old" then
     .old[$root] = ([$event.test_state.root_module | resources |
       select(azure) | {key: .address, value: .values}] | from_entries)
   elif $event.type == "test_state" and $parts[0] == "apply" then
@@ -148,6 +153,6 @@ reduce inputs as $event ({};
 ) |
 check(.status == "pass" and (.results|keys) == ["mgmt", "workload"] and
       .results.mgmt.generated and
-      all(.results[]; del(.generated) | keys == ["absent", "disabled", "legacy", "managed", "replan", "resume", "second"]);
+      all(.results[]; del(.generated) | keys == ["absent", "disabled", "legacy", "managed", "missing", "replan", "resume", "second"]);
       "both callers must cover migration, follow-up, new and pre-auto managed states") |
 .results[][]

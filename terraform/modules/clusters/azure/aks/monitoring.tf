@@ -9,6 +9,15 @@ resource "terraform_data" "container_insights" {
 
   lifecycle {
     ignore_changes = [input, triggers_replace]
+
+    # A migrated record can outlive AKS. Guard the record so creating one
+    # never defers the cluster lookup until apply.
+    postcondition {
+      condition = data.azapi_resource.existing.exists || (
+        var.container_insights_mode == "auto" ? self.input == "managed" : var.container_insights_mode != "preserve"
+      )
+      error_message = "Cannot preserve Container Insights because the AKS cluster was not found. Check the cluster name and resource group. To recreate it, set container_insights_mode to managed, external_rule or disabled."
+    }
   }
 }
 

@@ -66,11 +66,6 @@ variable "container_insights_mode" {
     condition     = contains(["auto", "managed", "external_rule", "disabled", "preserve"], var.container_insights_mode)
     error_message = "container_insights_mode must be auto, managed, external_rule, disabled or preserve."
   }
-
-  validation {
-    condition     = var.container_insights_mode != "preserve" || data.azapi_resource.existing.exists
-    error_message = "Container Insights preservation requires an existing AKS cluster. Use managed for a new cluster."
-  }
 }
 
 variable "node_pools" {
