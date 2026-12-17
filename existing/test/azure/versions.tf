@@ -1,10 +1,14 @@
 terraform {
-  required_version = ">=1.3"
+  required_version = ">= 1.11, < 2.0"
 
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = ">=3.51.0, < 4.0"
+      version = "~> 4.81"
+    }
+    azapi = {
+      source  = "Azure/azapi"
+      version = "~> 2.14"
     }
     curl = {
       source  = "anschoewe/curl"
@@ -42,7 +46,7 @@ provider "azurerm" {
 }
 
 provider "kubernetes" {
-  host                   = module.mgmt.cluster.cluster_fqdn
+  host                   = "https://${module.mgmt.cluster.cluster_fqdn}"
   cluster_ca_certificate = base64decode(module.mgmt.cluster.cluster_ca_certificate)
   client_certificate     = base64decode(module.mgmt.cluster.client_certificate)
   client_key             = base64decode(module.mgmt.cluster.client_key)
@@ -50,7 +54,7 @@ provider "kubernetes" {
 
 provider "helm" {
   kubernetes = {
-    host                   = module.mgmt.cluster.cluster_fqdn
+    host                   = "https://${module.mgmt.cluster.cluster_fqdn}"
     cluster_ca_certificate = base64decode(module.mgmt.cluster.cluster_ca_certificate)
     client_certificate     = base64decode(module.mgmt.cluster.client_certificate)
     client_key             = base64decode(module.mgmt.cluster.client_key)

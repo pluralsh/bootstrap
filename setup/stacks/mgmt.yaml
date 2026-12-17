@@ -18,6 +18,13 @@ spec:
   variables:
     use_cli: false
   [[ if eq .Provider "azure" ]]
+  # Include the shared AKS module under terraform/modules in the runner archive.
+  git:
+    ref: main
+    folder: terraform
+  workdir: mgmt
+  configuration:
+    version: '1.14'
   environment:
     - name: ARM_USE_OIDC
       value: "true"
@@ -38,7 +45,8 @@ spec:
     serviceAccount: "stacks"
     nodeSelector:
       platform.plural.sh/stack-runner: "true"
-  [[ end ]]
+  [[ else ]]
   git:
     ref: main
     folder: terraform/mgmt
+  [[ end ]]

@@ -1,0 +1,45 @@
+name: Azure AKS
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/azure.yaml
+      - setup/stacks/mgmt.yaml
+      - templates/providers/bootstrap/azure.tf
+      - templates/setup/mgmt/azure.tf
+      - templates/setup/providers/azure.tf
+      - terraform/clouds/azure/**
+      - terraform/modules/clusters/azure/**
+      - test/azure/**
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+          cache: false
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          # Match the 1.14 stack runner and keep terraform test's JSON stream intact.
+          terraform_version: 1.14.9
+          terraform_wrapper: false
+      - name: Prepare test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh jq
+          yq --version
+      - name: Validate the management stack archive
+        run: go test -v -count=1 test/azure/management_stack_test.go
+      - name: Test AKS plans and state migration with mock providers
+        run: |
+          terraform -chdir=test/azure init -backend=false -input=false
+          zsh test/azure/verify.zsh
