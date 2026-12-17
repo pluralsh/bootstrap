@@ -24,15 +24,16 @@ spec:
 EOF
 
   yq -o=json '.spec' "$stack" | jq -e --arg cloud "$cloud" --arg group "${group:-plural}" '
+    .type == "TERRAFORM" and
     .git.folder == ("terraform/modules/clusters/" + $cloud) and
     (if $cloud == "azure" then
-      .configuration.version == "1.14" and
+      .configuration == {version: "1.13.11", terraform: {tofu: true}} and
       .variables.kubernetes_version == "1.37" and
       .variables.resource_group_name == $group and
       .jobSpec.labels["azure.workload.identity/use"] == "true" and
       .jobSpec.serviceAccount == "stacks"
     else
-      .configuration.version == "1.8" and
+      .configuration == {version: "1.8"} and
       (.variables | has("kubernetes_version") or has("resource_group_name") | not) and
       (has("jobSpec") | not)
     end)'

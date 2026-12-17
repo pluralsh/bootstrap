@@ -46,7 +46,7 @@ func TestManagementStack(t *testing.T) {
 		},
 	}
 	// plural up renders setup files with [[ ]] first, then fills in the stack identity.
-	layout := func(provider, wantVersion string) (string, string) {
+	layout := func(provider string) (string, string) {
 		t.Helper()
 		stack := render(t, string(read("setup/stacks/mgmt.yaml")), "[[", "]]", map[string]any{
 			"Provider": provider, "Context": values["Context"],
@@ -59,15 +59,26 @@ func TestManagementStack(t *testing.T) {
 			t.Fatalf("reading %s stack: %v\n%s", provider, err, out)
 		}
 		var spec struct {
+			Type          string
 			Git           struct{ Folder string }
 			Workdir       string
-			Configuration struct{ Version string }
+			Configuration *struct {
+				Version   string
+				Terraform struct{ Tofu bool }
+			}
 		}
 		if err := json.Unmarshal(out, &spec); err != nil {
 			t.Fatalf("decoding %s stack: %v", provider, err)
 		}
-		if got := spec.Configuration.Version; got != wantVersion {
-			t.Fatalf("%s Terraform runner version = %q, want %q", provider, got, wantVersion)
+		if spec.Type != "TERRAFORM" {
+			t.Fatalf("%s stack type = %q, want TERRAFORM", provider, spec.Type)
+		}
+		if cfg := spec.Configuration; provider == "azure" {
+			if cfg == nil || !cfg.Terraform.Tofu || cfg.Version != "1.13.11" {
+				t.Fatalf("Azure runner = %+v, want OpenTofu 1.13.11", cfg)
+			}
+		} else if cfg != nil {
+			t.Fatalf("%s must use the default runner, got %+v", provider, cfg)
 		}
 		if spec.Workdir == "" {
 			spec.Workdir = "."
@@ -78,11 +89,11 @@ func TestManagementStack(t *testing.T) {
 		return spec.Git.Folder, spec.Workdir
 	}
 	for _, provider := range []string{"aws", "gcp"} {
-		if folder, workdir := layout(provider, ""); folder != "terraform/mgmt" || workdir != "." {
+		if folder, workdir := layout(provider); folder != "terraform/mgmt" || workdir != "." {
 			t.Errorf("%s stack changed to folder %q, workdir %q", provider, folder, workdir)
 		}
 	}
-	folder, workdir := layout("azure", "1.14")
+	folder, workdir := layout("azure")
 
 	// Copy source files only, so a local .terraform cache or state cannot leak into the fixture.
 	repo := t.TempDir()
@@ -132,15 +143,23 @@ func TestManagementStack(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "mgmt.tf")); err != nil {
 		t.Fatalf("management root missing from %s/%s: %v", folder, workdir, err)
 	}
+	// plural up uses local Terraform. The stack starts with a fresh archive,
+	// without the CLI's dependency lock file or provider cache.
+	validateRoot(t, "terraform", filepath.Join(repo, "terraform/mgmt"))
+	validateRoot(t, "tofu", root)
+}
+
+func validateRoot(t *testing.T, engine, root string) {
+	t.Helper()
 	t.Setenv("TF_DATA_DIR", filepath.Join(root, ".terraform"))
 	for _, args := range [][]string{
 		{"init", "-backend=false", "-input=false", "-upgrade", "-no-color"},
 		{"validate", "-no-color"},
 	} {
-		cmd := exec.Command("terraform", args...)
+		cmd := exec.Command(engine, args...)
 		cmd.Dir = root
 		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("terraform %s in %s/%s: %v\n%s", args[0], folder, workdir, err, out)
+			t.Fatalf("%s %s in %s: %v\n%s", engine, args[0], root, err, out)
 		}
 	}
 }

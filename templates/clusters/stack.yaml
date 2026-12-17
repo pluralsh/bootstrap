@@ -10,7 +10,13 @@ spec:
   manageState: true
   actor: console@plural.sh
   configuration:
-    version: '{% if context.cloud == "azure" %}1.14{% else %}1.8{% endif %}'
+{%- if context.cloud == 'azure' %}
+    version: '1.13.11'
+    terraform:
+      tofu: true
+{%- else %}
+    version: '1.8'
+{%- endif %}
   repositoryRef:
     name: infra
     namespace: infra

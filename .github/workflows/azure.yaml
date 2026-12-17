@@ -32,9 +32,13 @@ jobs:
           cache: false
       - uses: hashicorp/setup-terraform@v4
         with:
-          # Match the 1.14 stack runner and keep terraform test's JSON stream intact.
+          # The CLI bootstrap and mock migration suite still use Terraform.
           terraform_version: 1.14.9
           terraform_wrapper: false
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: '1.13.11'
+          tofu_wrapper: false
       - name: Prepare test dependencies
         run: |
           sudo apt-get update
@@ -45,8 +49,13 @@ jobs:
           vsn: 0.12.68
       - name: Render workload stack templates
         run: zsh test/azure/workload_stack.zsh
-      - name: Validate the management stack archive
+      - name: Validate local management setup and the OpenTofu stack archive
         run: go test -v -count=1 test/azure/management_stack_test.go
+      - name: Validate the Azure workload stack with OpenTofu
+        working-directory: terraform/modules/clusters/azure
+        run: |
+          tofu init -backend=false -input=false -upgrade
+          tofu validate
       - name: Test AKS plans and state migration with mock providers
         run: |
           terraform -chdir=test/azure init -backend=false -input=false

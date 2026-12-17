@@ -24,7 +24,9 @@ spec:
     folder: terraform
   workdir: mgmt
   configuration:
-    version: '1.14'
+    version: '1.13.11'
+    terraform:
+      tofu: true
   environment:
     - name: ARM_USE_OIDC
       value: "true"

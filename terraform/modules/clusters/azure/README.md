@@ -6,7 +6,7 @@ Both the management cluster and workload stacks use the [Azure Verified Module f
 
 ## Requirements
 
-- Use Terraform `>= 1.11, < 2.0` and the `1.14` runner for Azure InfrastructureStacks. Check that the runner is available before updating the stacks. The tests cover Terraform 1.14.9.
+- `plural up` uses local Terraform `>= 1.11, < 2.0`. New Azure management and workload stacks use OpenTofu `1.13.11` with `spec.configuration.terraform.tofu: true`. Before creating stacks, check that Console and the deployment operator support the OpenTofu runner and that the matching `-tofu-1.13.11` image is available.
 - Use `hashicorp/azurerm ~> 4.81` and `Azure/azapi ~> 2.14`. Both providers must target the same tenant and subscription. [AzureRM 4 requires an explicit subscription](https://registry.terraform.io/providers/hashicorp/azurerm/4.81.0/docs/guides/4.0-upgrade-guide). Set `subscription_id` or `ARM_SUBSCRIPTION_ID` in custom roots. Preserve the runner's OIDC settings and token file.
 - The identity needs AKS and agent pool read/write access, user and admin credential actions, the existing networking and role assignment permissions, and permission to manage the monitoring resources it owns. The AKS API must be reachable by the Kubernetes, Helm and Plural providers. Keep local AKS accounts enabled for the existing certificate-based provider setup. State and saved plans contain credentials even when outputs are marked sensitive.
 - Check regional AKS version, VM availability, quota, subnet space and any Azure policies. For a fresh cluster the two-node system pool uses `Standard_D4s_v3` to meet the [four-vCPU system pool minimum](https://learn.microsoft.com/en-us/azure/aks/use-system-pools). This can increase cost compared with the former two-vCPU size. Use `system_pool_vm_size` to choose another supported size on creation. Existing clusters keep the detected `nodepool` size and node resource group. Only an HTTP 404 is treated as absence.
@@ -21,10 +21,12 @@ Changing the bootstrap repository does not update an existing installation. Merg
 | `terraform/clouds/azure/` | `terraform/mgmt/cluster/` | Keep the directory layout and the module name `aks` for state moves. |
 | `templates/providers/bootstrap/azure.tf` | `terraform/mgmt/provider.tf` | Reconcile version constraints manually. The CLI skips existing provider files. Preserve the rendered account settings, backend, key and credentials strategy. |
 | `templates/setup/providers/azure.tf` | `terraform/mgmt/mgmt.tf` | Keep existing inputs to `module "mgmt"`. |
-| `setup/stacks/mgmt.yaml` | `bootstrap/stacks/mgmt.yaml` | Set `spec.git.folder` to `terraform`, `spec.workdir` to `mgmt` and `spec.configuration.version` to `'1.14'` together. Preserve the service account, environment and runner selector. |
-| Bootstrap cluster template or Azure fleet catalog | Each existing Azure workload InfrastructureStack | Set the same runner version. Preserve `manageState`, the stack name, source folder and current version variables. |
+| `setup/stacks/mgmt.yaml` | `bootstrap/stacks/mgmt.yaml` | Set `spec.git.folder` to `terraform` and `spec.workdir` to `mgmt`. Preserve the service account, environment and runner selector. |
+| Bootstrap cluster template or Azure fleet catalog | Each existing Azure workload InfrastructureStack | Preserve `manageState`, the stack name, source folder and current version variables. |
 
-The management runner receives only the contents of `spec.git.folder`. Packaging `terraform/` includes the shared AKS module while `workdir: mgmt` keeps Terraform in the original root with the same backend. Changes elsewhere under `terraform/` can now trigger a management plan.
+Keep existing stacks on a compatible runner during the AKS migration. For Terraform stacks, the tested runner is `1.14` (Terraform 1.14.9). Switch engines separately and require a no-change plan against the existing state.
+
+The management runner receives only the contents of `spec.git.folder`. Packaging `terraform/` includes the shared AKS module while `workdir: mgmt` keeps the original root and backend. Changes elsewhere under `terraform/` can now trigger a management plan.
 
 Update the installation's workload module and runners before generating more Azure clusters from the fleet catalog. A workload stack uses `plrl/azure/identity` and `plrl/network/<tier>`. The VNet location takes precedence over the optional `region` input and resource group location. Confirm that `sn_subnet_id` and the selected region match. Other clouds and separate Azure application or core infrastructure roots can keep their existing versions.
 
@@ -91,19 +93,21 @@ After an approved rollout, require a clean follow-up plan. Check API connectivit
 
 ## Local regression checks
 
-The [Azure AKS workflow](../../../../.github/workflows/azure.yaml) runs the following checks with Terraform 1.14.9. The management stack test requires Go 1.23+ and yq v4. It renders the CLI templates including cloud registration, checks the runner version, copies only the configured Git folder into a fresh runner directory and runs `terraform init -backend=false -upgrade` and `terraform validate` in the configured working directory. It downloads public dependencies and needs no Azure credentials.
+The [Azure AKS workflow](../../../../.github/workflows/azure.yaml) validates both Azure stack roots with OpenTofu 1.13.11. The management test also needs Terraform 1.14.9, Go 1.23+ and yq v4. It renders the CLI templates including cloud registration, checks the runner and version, and validates the local setup with Terraform. It also validates the stack with OpenTofu in a fresh archive containing only the configured Git folder. Both checks download public dependencies with the backend disabled and need no Azure credentials.
 
 ```sh
 go test -v test/azure/management_stack_test.go
 ```
 
-The workload stack test uses the Plural CLI, zsh, yq v4 and jq to render the cluster creation template locally. It checks Terraform 1.14 and Kubernetes 1.37 for new Azure clusters, resource group handling and the unchanged AWS and GCP settings.
+The workload stack test uses the Plural CLI, zsh, yq v4 and jq to render the cluster creation template locally. It checks OpenTofu 1.13.11 and Kubernetes 1.37 for new Azure clusters, resource group handling and the unchanged AWS and GCP settings.
 
 ```sh
 zsh test/azure/workload_stack.zsh
+tofu -chdir=terraform/modules/clusters/azure init -backend=false -upgrade
+tofu -chdir=terraform/modules/clusters/azure validate
 ```
 
-With Terraform, zsh and jq available, initialize the test directory and run the [mock suite](https://developer.hashicorp.com/terraform/language/tests/mocking).
+With Terraform 1.14.9, zsh and jq available, initialize the test directory and run the [mock suite](https://developer.hashicorp.com/terraform/language/tests/mocking).
 
 ```sh
 terraform -chdir=test/azure init -backend=false
