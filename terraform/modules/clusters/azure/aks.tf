@@ -6,6 +6,7 @@ module "aks" {
   orchestrator_version = local.node_orchestrator_version
   cluster_name         = var.cluster
   resource_group_name  = data.azurerm_resource_group.default.name
+  location             = local.network.location
   prefix               = var.cluster
   os_disk_size_gb      = 60
   sku_tier             = "Standard"
@@ -13,9 +14,9 @@ module "aks" {
   vnet_subnet_id       = local.network.sn_subnet_id
   node_pools = {
     for name, pool in var.node_pools : name => merge(pool, {
-      name                   = name
-      vnet_subnet_id         = local.network.sn_subnet_id
-      orchestrator_version   = local.node_orchestrator_version
+      name                 = name
+      vnet_subnet_id       = local.network.sn_subnet_id
+      orchestrator_version = local.node_orchestrator_version
     })
   }
 

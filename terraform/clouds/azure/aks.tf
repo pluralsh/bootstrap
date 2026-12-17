@@ -26,6 +26,7 @@ module "aks" {
   orchestrator_version = local.node_orchestrator_version
   cluster_name         = var.cluster_name
   resource_group_name  = local.resource_group.name
+  location             = local.resource_group.location
   prefix               = var.cluster_name
   os_disk_size_gb      = 60
   sku_tier             = "Standard"
