@@ -13,7 +13,8 @@ terraform test -json -verbose | jq -ner '
   def negative:
     .["@testrun"] as $run |
     ["devbox_requires_identity", "invalid_upgrade_target", "invalid_bounds", "windows_with_cilium",
-     "retired_per_pool_trust", "prevent_system_resize", "prevent_subnet_change", "prevent_legacy_auth_upgrade"] |
+     "retired_per_pool_trust", "prevent_system_resize", "prevent_subnet_change", "prevent_legacy_auth_upgrade",
+     "prevent_preserve_on_new_cluster"] |
     index($run) != null;
 
   def verify:
@@ -37,13 +38,16 @@ terraform test -json -verbose | jq -ner '
           $p.storageProfile.snapshotController.enabled; "storage") |
     check($aks.timeouts.update == "90m" and
           all($changes[] | select(.type == "azapi_resource" and (.name | endswith("_pool"))); .change.after.timeouts.update == "60m"); "operation timeouts") |
-    (if ($disabled | not) and $run != "workload_nodes" then
+    (if ($disabled | not) and $run != "workload_nodes" and $run != "preserve_absent_monitoring" then
       check($rule.location == $workspace.location and
             $rule.data_flow[0].streams == ["Microsoft-ContainerInsights-Group-Default"] and
             $rule.data_sources[0].extension[0].extension_name == "ContainerInsights" and
             any($changes[]; .type == "azurerm_monitor_data_collection_rule_association"); "monitoring rule and association")
     else . end) |
-    (if $disabled then
+    (if $run == "preserve_absent_monitoring" then
+      check($p.addonProfiles.omsagent == null and
+            all($changes[]; (.type | startswith("azurerm_monitor_data_collection_rule")) | not); "absent monitoring was enabled")
+    elif $disabled then
       check($p.addonProfiles.omsagent.enabled == false and
             any($changes[]; .type == "azurerm_log_analytics_workspace") and
             any($changes[]; .type == "azurerm_log_analytics_solution") and

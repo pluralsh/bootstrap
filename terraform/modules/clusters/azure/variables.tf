@@ -57,7 +57,7 @@ variable "custom_ca_trust_certificates" {
 }
 
 variable "container_insights_mode" {
-  description = "Use managed for bootstrap's rule, external_rule for an existing rule or disabled during legacy auth migration."
+  description = "Use preserve for a 9.x migration, managed for bootstrap's rule, external_rule for an existing rule or disabled to turn monitoring off."
   type        = string
   default     = "managed"
 }

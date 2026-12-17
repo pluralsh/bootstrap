@@ -15,7 +15,7 @@ def expected_moves($prefix; $aks; $key):
     .[$from] = ($from + "[0]")
   );
 
-def verify($root; $old; $changes):
+def verify($root; $scenario; $old; $changes):
   (if $root == "mgmt" then "module.mgmt." else "" end) as $prefix |
   ($prefix + "module.aks.") as $aks |
   ($aks + "azapi_update_resource.aks_cluster_post_create") as $patch |
@@ -30,6 +30,18 @@ def verify($root; $old; $changes):
   $after[$aks + "azapi_resource.rotating_pool[\"\($key)\"]"].change.after as $nodes |
   $nodes.body.properties as $n |
 
+  # The legacy fixture omits useAADAuth. Adding even a false flag changes the request.
+  (if $scenario == "managed" then
+     {enabled: true, config: {useAADAuth: "true", logAnalyticsWorkspaceResourceID:
+       "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/logging/providers/Microsoft.OperationalInsights/workspaces/external"}}
+   elif $scenario == "disabled" then {enabled: false, config: null}
+   else {enabled: true, config: {logAnalyticsWorkspaceResourceID: $cluster.oms_agent[0].log_analytics_workspace_id}}
+   end) as $expected |
+  check($p.addonProfiles.omsagent == $expected;
+        "\($root): \($scenario) monitoring changed during migration") |
+  check(all($changes[]; (.type | startswith("azurerm_monitor_data_collection_rule") | not)) and
+        all($changes[] | select(.type | startswith("azurerm_log_analytics_")); .change.actions == ["no-op"]);
+        "\($root): monitoring infrastructure changed") |
   check(($old | length) == (if $root == "mgmt" then 27 else 11 end); "\($root): incomplete Azure fixture") |
   check(($old | keys) == ([$changes[] | select(.change.before != null) | .previous_address // .address] | sort);
         "\($root): existing resource missing from plan") |
@@ -69,19 +81,35 @@ def verify($root; $old; $changes):
         $n.minCount == $pool.min_count and $n.maxCount == $pool.max_count and
         ($n.nodeLabels // {}) == ($pool.node_labels // {});
         "\($root): cluster or pool identity, subnet, VM size, scaling or labels changed") |
-  "\($root): \($old|length) existing Azure addresses, \($moves|length) moves, Kubernetes \($version), no deletes or replacements";
+  "\($root): \($old|length) existing Azure addresses, \($moves|length) moves, Kubernetes \($version), \($scenario) monitoring preserved";
+
+def verify_replan($root; $applied; $changes):
+  ([$changes[] | select(.change.actions != ["no-op"] or .previous_address) | .address]) as $drift |
+  check(($applied | length) > 0 and $applied == ([$changes[].address] | sort);
+        "\($root): follow-up inventory differs from the applied state") |
+  check($drift == []; "\($root): unexpected follow-up changes at \($drift)") |
+  "\($root): no changes on the second plan";
 
 reduce inputs as $event ({};
-  if $event.type == "test_state" then
-    .old[$event["@testrun"] | ltrimstr("old_")] = ([$event.test_state.root_module | resources |
+  ($event["@testrun"] // "" | split("_")) as $parts |
+  $parts[-1] as $root |
+  if $event.type == "test_state" and $parts[0] == "old" then
+    .old[$root] = ([$event.test_state.root_module | resources |
       select(azure) | {key: .address, value: .values}] | from_entries)
+  elif $event.type == "test_state" and $parts[0] == "apply" then
+    .applied[$root] = ([$event.test_state.root_module | resources | select(.mode == "managed") | .address] | sort)
   elif $event.type == "test_plan" then
-    $event["@testrun"] as $root |
-    .results[$root] = verify($root; .old[$root]; [$event.test_plan.resource_changes[] | select(azure)])
+    (if ($parts | length) == 1 then "legacy" else $parts[0] end) as $scenario |
+    [$event.test_plan.resource_changes[] | select(.mode == "managed")] as $changes |
+    .results[$root][$scenario] = (
+      if $scenario == "replan" then verify_replan($root; .applied[$root]; $changes)
+      else verify($root; $scenario; .old[$root]; $changes | map(select(azure))) end)
   elif $event.type == "diagnostic" and $event.diagnostic.severity == "error" then
     error([$event.diagnostic.range.filename, $event.diagnostic.range.start.line, ($event.diagnostic.summary | split("\n")[0])] | join(" "))
   elif $event.type == "test_summary" then .status = $event.test_summary.status
   else . end
 ) |
-check(.status == "pass" and (.results|keys) == ["mgmt", "workload"]; "both migration plans must pass") |
-.results[]
+check(.status == "pass" and (.results|keys) == ["mgmt", "workload"] and
+      all(.results[]; keys == ["disabled", "legacy", "managed", "replan"]);
+      "both migrations must verify all three monitoring states and a second plan") |
+.results[][]

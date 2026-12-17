@@ -62,8 +62,8 @@ output "cluster" {
   }
 
   precondition {
-    condition     = var.container_insights_mode == "disabled" || alltrue([for agent in local.current.oms_agent : agent.msi_auth_for_monitoring_enabled])
-    error_message = "Container Insights still uses certificate authentication. Migrate with container_insights_mode = \"disabled\" first, then enable managed identity in a separate run."
+    condition     = !local.manage_monitoring_auth || alltrue([for agent in local.current.oms_agent : agent.msi_auth_for_monitoring_enabled])
+    error_message = "Container Insights uses certificate authentication. Set container_insights_mode = \"preserve\" for the AKS migration. To switch authentication, use \"disabled\" in a separate run before enabling managed identity."
   }
 
   value = {
@@ -97,8 +97,8 @@ output "cluster" {
     azurerm_log_analytics_workspace_id                 = azurerm_log_analytics_workspace.main.id
     azurerm_log_analytics_workspace_name               = azurerm_log_analytics_workspace.main.name
     azurerm_log_analytics_workspace_primary_shared_key = azurerm_log_analytics_workspace.main.primary_shared_key
-    oms_agent                                          = var.container_insights_mode == "disabled" ? null : try(local.current.oms_agent[0], null)
-    oms_agent_enabled                                  = var.container_insights_mode != "disabled"
+    oms_agent                                          = local.oms_agent_enabled ? try(local.current.oms_agent[0], null) : null
+    oms_agent_enabled                                  = local.oms_agent_enabled
 
     aci_connector_linux                 = try(local.current.aci_connector_linux[0], null)
     aci_connector_linux_enabled         = can(local.current.aci_connector_linux[0])

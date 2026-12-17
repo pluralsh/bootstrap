@@ -17,6 +17,7 @@ data "azapi_resource" "existing" {
     system_vm_size      = "properties.agentPoolProfiles[?name == 'nodepool'].vmSize | [0]"
     system_subnet_id    = "properties.agentPoolProfiles[?name == 'nodepool'].vnetSubnetID | [0]"
     node_resource_group = "properties.nodeResourceGroup"
+    oms_agent           = "properties.addonProfiles.omsagent.{enabled: enabled, config: config}"
   }
 }
 
@@ -96,19 +97,20 @@ module "cluster" {
     snapshot_controller = { enabled = true }
   }
 
-  addon_profile_oms_agent = var.container_insights_mode == "disabled" ? null : {
+  addon_profile_oms_agent = local.manage_monitoring_auth ? {
     enabled = true
     config = {
       log_analytics_workspace_resource_id = azurerm_log_analytics_workspace.main.id
       use_aad_auth                        = true
     }
-  }
+  } : null
 
-  # Legacy certificate authentication must be disabled before switching to
-  # managed identity. Omitting the add-on alone leaves it enabled in Azure.
-  addon_profiles_extra = var.container_insights_mode == "disabled" ? {
-    omsagent = { enabled = false }
-  } : {}
+  # AVM's typed OMS input always writes useAADAuth. The raw profile preserves
+  # an omitted flag and lets us leave an absent add-on out of the request.
+  addon_profiles_extra = merge(
+    local.preserve_monitoring && local.existing_oms_agent != null ? { omsagent = local.existing_oms_agent } : null,
+    var.container_insights_mode == "disabled" ? { omsagent = { enabled = false } } : null
+  )
 
   # A node resource group mismatch would replace the cluster. Devbox NAP is
   # enabled separately after feature registration and subnet IAM.

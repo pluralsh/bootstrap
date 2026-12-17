@@ -1,3 +1,10 @@
+locals {
+  preserve_monitoring    = var.container_insights_mode == "preserve"
+  manage_monitoring_auth = contains(["managed", "external_rule"], var.container_insights_mode)
+  existing_oms_agent     = try(local.existing.oms_agent, null)
+  oms_agent_enabled      = local.preserve_monitoring ? try(local.existing_oms_agent.enabled, false) : local.manage_monitoring_auth
+}
+
 # The previous AKS module created both by default, in the resource group's region.
 resource "azurerm_log_analytics_workspace" "main" {
   name                = "${var.cluster_name}-workspace"

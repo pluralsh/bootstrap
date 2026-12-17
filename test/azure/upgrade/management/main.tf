@@ -5,7 +5,7 @@ module "mgmt" {
   resource_group_name     = "plural"
   location                = "centralus"
   create_db               = false
-  container_insights_mode = "disabled"
+  container_insights_mode = "preserve"
 }
 
 terraform {

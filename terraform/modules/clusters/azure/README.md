@@ -20,9 +20,9 @@ Changing the bootstrap repository does not update an existing installation. Merg
 | `terraform/modules/clusters/azure/` | `terraform/modules/clusters/azure/` | Include the entire `aks/` subdirectory, even for management-only installations. |
 | `terraform/clouds/azure/` | `terraform/mgmt/cluster/` | Keep the directory layout and the module name `aks` for state moves. |
 | `templates/providers/bootstrap/azure.tf` | `terraform/mgmt/provider.tf` | Reconcile version constraints manually. The CLI skips existing provider files. Preserve the rendered account settings, backend, key and credentials strategy. |
-| `templates/setup/providers/azure.tf` | `terraform/mgmt/mgmt.tf` | Keep existing module inputs. Set temporary monitoring options here when needed. |
+| `templates/setup/providers/azure.tf` | `terraform/mgmt/mgmt.tf` | Keep existing inputs and add `container_insights_mode = "preserve"` to `module "mgmt"` for the migration. |
 | `setup/stacks/mgmt.yaml` | `bootstrap/stacks/mgmt.yaml` | Set `spec.git.folder` to `terraform`, `spec.workdir` to `mgmt` and `spec.configuration.version` to `'1.14'` together. Preserve the service account, environment and runner selector. |
-| Bootstrap cluster template or Azure fleet catalog | Each existing Azure workload InfrastructureStack | Set the same runner version. Preserve `manageState`, the stack name, source folder and current version variables. Pass workload options under `spec.variables`. |
+| Bootstrap cluster template or Azure fleet catalog | Each existing Azure workload InfrastructureStack | Set the same runner version. Preserve `manageState`, the stack name, source folder and current version variables. Set `spec.variables.container_insights_mode` to `preserve` for the migration. |
 
 The management runner receives only the contents of `spec.git.folder`. Packaging `terraform/` includes the shared AKS module while `workdir: mgmt` keeps Terraform in the original root with the same backend. Changes elsewhere under `terraform/` can now trigger a management plan.
 
@@ -30,17 +30,18 @@ Update the installation's workload module and runners before generating more Azu
 
 ## Choose a Container Insights migration path
 
-The previous module created a Log Analytics workspace and a Container Insights solution by default. Keep both. Check the current add-on authentication, workspace, data collection rule and rule association before planning.
+**Set `container_insights_mode = "preserve"` explicitly before the first 9.x migration plan.** Keep it set on subsequent runs until you intend to change monitoring. Omitting it selects `"managed"`. The previous module created a Log Analytics workspace and a Container Insights solution by default. Keep both.
 
-| Current setup | `container_insights_mode` |
+| Operation | `container_insights_mode` |
 | --- | --- |
+| Migrate an existing 9.x cluster | `"preserve"` reads the live add-on settings, including the workspace and authentication. Disabled or absent monitoring stays off. Bootstrap does not take ownership of external collection rules or associations. |
 | New cluster, or managed identity without an existing collection rule | `"managed"` (default). Bootstrap creates a Linux rule and associates it with AKS. |
 | Managed identity and an independently managed rule and association | `"external_rule"`. Confirm the external rule targets the intended workspace and cluster. |
-| Legacy certificate authentication | First use `"disabled"` to turn off the add-on. After a separately reviewed rollout and confirmation that monitoring is disabled, use `"managed"` or `"external_rule"` in a second plan. |
+| Switch from legacy authentication after the module migration | Use `"disabled"` to turn off the add-on. Confirm monitoring is disabled, then use `"managed"` or `"external_rule"` in a separately reviewed plan. |
 
 [Microsoft requires disabling legacy monitoring before enabling managed identity](https://learn.microsoft.com/en-us/azure/azure-monitor/containers/container-insights-authentication). Schedule the ingestion gap. The disabled stage preserves the workspace and its retained logs. Check dashboards and alerts for `ContainerLogV2` after re-enabling. For the bootstrap-managed rule, review the one-minute collection interval and [default stream group](https://learn.microsoft.com/en-us/azure/azure-monitor/containers/kubernetes-monitoring-enable) for cost and filtering.
 
-Do not switch away from `"managed"` casually after bootstrap owns the rule. Removing those resources from configuration plans their deletion. Resolve ownership or name conflicts before continuing. A separately managed rule should have a single owner.
+If bootstrap already owns the rule and association, keep `"managed"`. Switching to `"preserve"` or another mode would plan their deletion. Review rule ownership before changing modes.
 
 ## Inspect the migration plan
 
@@ -66,7 +67,7 @@ Addresses below are relative to `module.mgmt.module.aks` for generated managemen
 | `azapi_update_resource.aks_cluster_post_create` | Forget the old update action without destroying its target. AVM owns version updates. |
 | Old `null_resource` name and version keepers | Terraform-only bookkeeping may disappear. |
 
-With Workload Identity enabled, the existing stack and DNS/cert-manager federated credentials move to index `[0]` in their parent modules. Their issuer, subject, audience and identity must stay the same. In-place AKS updates, AVM's version and system-pool update actions, credential lookups, and new monitoring resources can appear in the plan.
+With Workload Identity enabled, the existing stack and DNS/cert-manager federated credentials move to index `[0]` in their parent modules. Their issuer, subject, audience and identity must stay the same. In-place AKS updates, AVM's version and system-pool update actions and credential lookups can appear in the plan. In `"preserve"` mode, stop if the add-on settings or monitoring resources would change.
 
 The module checks the existing `nodepool` by name, verifies its subnet and the cluster's region, and rejects an explicit system VM size mismatch. On a new resource group these checks can be deferred until the group ID is known. The default node resource group name follows `MC_<resource-group>_<cluster>_<region>`. Use `node_resource_group` for a custom name at creation.
 
@@ -116,6 +117,6 @@ zsh test/azure/upgrade/generate.zsh --check
 zsh test/azure/upgrade/verify.zsh
 ```
 
-Use `--write` to regenerate the checked-in fixtures. Only selected resource arguments and addresses are carried forward. The generator normalizes the random pool suffix, supplies a synthetic kubelet principal and translates renamed provider fields. The management fixture covers a cloud installation without a database on 1.37. The workload fixture uses 1.36. Both rehearse the initial monitoring-disabled stage for legacy authentication.
+Use `--write` to regenerate the checked-in fixtures. Only selected resource arguments and addresses are carried forward. The generator normalizes the random pool suffix, supplies a synthetic kubelet principal and translates renamed provider fields. The management fixture covers a cloud installation without a database on 1.37. The workload fixture uses 1.36. Both test preservation with legacy authentication, managed identity using an external workspace, and disabled monitoring. The legacy case also runs a mock apply and requires a clean second plan.
 
 Terraform tests resolve one version per provider. The replay therefore recreates each fixture in memory with the new schemas before planning against the actual management or workload module. It checks resource moves, names, IDs, IAM, Kubernetes versions and deletion or replacement actions. This does not exercise provider-private state upgrades, live refresh or Azure API behavior. Review a real plan for each state before rollout.

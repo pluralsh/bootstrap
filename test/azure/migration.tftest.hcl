@@ -197,6 +197,35 @@ run "prevent_subnet_change" {
   expect_failures = [output.cluster]
 }
 
+run "preserve_absent_monitoring" {
+  command   = plan
+  state_key = "migration"
+  module { source = "../../terraform/modules/clusters/azure/aks" }
+  variables { container_insights_mode = "preserve" }
+  override_data {
+    target = data.azurerm_kubernetes_cluster.current
+    values = {
+      kube_config = [{ host = "https://plural.invalid" }]
+      oms_agent   = []
+    }
+  }
+  assert {
+    condition     = output.cluster.oms_agent == null && !output.cluster.oms_agent_enabled
+    error_message = "An absent Container Insights add-on must stay absent."
+  }
+}
+
+run "prevent_preserve_on_new_cluster" {
+  command = plan
+  module { source = "../../terraform/modules/clusters/azure/aks" }
+  variables { container_insights_mode = "preserve" }
+  override_data {
+    target = data.azapi_resource.existing
+    values = { exists = false }
+  }
+  expect_failures = [var.container_insights_mode]
+}
+
 run "prevent_legacy_auth_upgrade" {
   command   = plan
   state_key = "migration"
