@@ -18,7 +18,7 @@
         "issuer": "https://issuer.invalid/",
         "name": "plural-cert-manager",
         "subject": "system:serviceaccount:cert-manager:cert-manager",
-        "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/test"
+        "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/plural-dns"
       },
       "external-dns": {
         "audience": [
@@ -27,7 +27,7 @@
         "issuer": "https://issuer.invalid/",
         "name": "plural-external-dns",
         "subject": "system:serviceaccount:external-dns:external-dns",
-        "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/test"
+        "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/plural-dns"
       },
       "plural-runtime": {
         "audience": [
@@ -36,7 +36,7 @@
         "issuer": "https://issuer.invalid/",
         "name": "plural-plural-runtime",
         "subject": "system:serviceaccount:plural-runtime:external-dns",
-        "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/test"
+        "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/plural-dns"
       }
     },
     "azurerm_role_assignment": {

@@ -71,100 +71,34 @@ variables {
   workload_identity_enabled = true
   container_insights_mode   = "managed"
   node_pools = {
-    for name in ["blue", "green", "plural", "workers", "fixed"] : name => {
+    workers = {
+      vm_size              = "Standard_D2s_v3"
+      orchestrator_version = "1.36"
+      node_count           = 3
+      enable_auto_scaling  = true
+      min_count            = 1
+      max_count            = 20
+    }
+    fixed = {
       vm_size               = "Standard_D4s_v3"
-      node_count            = name == "fixed" ? 2 : 3
-      orchestrator_version  = name == "green" ? "1.37" : "1.36"
-      create_before_destroy = name != "fixed"
+      orchestrator_version  = "1.37"
+      node_count            = 2
+      create_before_destroy = false
     }
   }
 }
 
-# The autoscaler has moved the workload pool away from its configured starting size.
-run "previous_workload" {
-  command   = apply
-  state_key = "workload"
-  module {
-    source = "./legacy"
-  }
-  variables {
-    kubernetes_version = "1.36"
-    node_pools = {
-      plural = {
-        vm_size              = "Standard_D2s_v3"
-        orchestrator_version = "1.36"
-        node_count           = 7
-        enable_auto_scaling  = true
-        min_count            = 1
-        max_count            = 20
-      }
-    }
-  }
-  override_resource {
-    target = azurerm_kubernetes_cluster_node_pool.node_pool_create_before_destroy["plural"]
-    values = {
-      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ContainerService/managedClusters/plural/agentPools/pluralabcd"
-    }
-  }
-}
-
-run "migrate_workload" {
-  command   = plan
-  state_key = "workload"
-  module {
-    source = "../../terraform/modules/clusters/azure/aks"
-  }
-  variables {
-    kubernetes_version = "1.36"
-    node_pools = {
-      plural = {
-        vm_size              = "Standard_D2s_v3"
-        orchestrator_version = "1.36"
-        node_count           = 3
-        enable_auto_scaling  = true
-        min_count            = 1
-        max_count            = 20
-      }
-    }
-  }
-  assert {
-    condition = (
-      azapi_resource.rotating_pool["plural"].name == "pluralabcd" &&
-      azapi_resource.rotating_pool["plural"].body.properties.vmSize == "Standard_D2s_v3" &&
-      azapi_resource.rotating_pool["plural"].body.properties.enableAutoScaling &&
-      azapi_resource.rotating_pool["plural"].body.properties.minCount == 1 &&
-      azapi_resource.rotating_pool["plural"].body.properties.maxCount == 20 &&
-      # AzAPI makes ignore_body_changes write-only, so check its input.
-      contains(local.pools.plural.ignored_paths, "properties.count")
-    )
-    error_message = "Retain the workload pool name, VM size and scaling bounds, and leave the live count to the autoscaler."
-  }
-}
-
-# Keep separate coverage for arbitrary keys and both pool replacement policies.
 run "previous" {
   command   = apply
   state_key = "migration"
   module {
     source = "./legacy"
   }
-  override_resource {
-    target = azurerm_kubernetes_cluster_node_pool.node_pool_create_before_destroy["blue"]
-    values = {
-      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ContainerService/managedClusters/plural/agentPools/blueabcd"
-    }
-  }
-  override_resource {
-    target = azurerm_kubernetes_cluster_node_pool.node_pool_create_before_destroy["green"]
-    values = {
-      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ContainerService/managedClusters/plural/agentPools/greenabcd"
-    }
-  }
-  override_resource {
-    target = azurerm_kubernetes_cluster_node_pool.node_pool_create_before_destroy["plural"]
-    values = {
-      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ContainerService/managedClusters/plural/agentPools/pluralabcd"
-    }
+  variables {
+    # The autoscaler has moved the live pool away from its configured starting size.
+    node_pools = merge(var.node_pools, {
+      workers = merge(var.node_pools.workers, { node_count = 7 })
+    })
   }
   override_resource {
     target = azurerm_kubernetes_cluster_node_pool.node_pool_create_before_destroy["workers"]
@@ -186,15 +120,31 @@ run "migrate" {
   }
   command   = plan
   state_key = "migration"
+  variables {
+    include_network_metadata = true
+  }
   assert {
     condition = (
       output.aks_id == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ContainerService/managedClusters/plural" &&
-      alltrue([for k, pool in azapi_resource.rotating_pool : pool.name == "${k}abcd"]) &&
+      azapi_resource.rotating_pool["workers"].name == "workersabcd" &&
       azapi_resource.fixed_pool["fixed"].name == "fixed" &&
       azurerm_log_analytics_workspace.main.id == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.OperationalInsights/workspaces/plural-workspace" &&
       output.kubelet_identity[0].object_id == "00000000-0000-0000-0000-000000000001"
     )
     error_message = "The migration must carry forward the cluster, generated and fixed pool names, workspace and kubelet identity."
+  }
+  assert {
+    condition = (
+      azapi_resource.rotating_pool["workers"].body.properties.orchestratorVersion == "1.36" &&
+      azapi_resource.fixed_pool["fixed"].body.properties.orchestratorVersion == "1.37" &&
+      azapi_resource.rotating_pool["workers"].body.properties.vmSize == "Standard_D2s_v3" &&
+      azapi_resource.rotating_pool["workers"].body.properties.enableAutoScaling &&
+      azapi_resource.rotating_pool["workers"].body.properties.minCount == 1 &&
+      azapi_resource.rotating_pool["workers"].body.properties.maxCount == 20 &&
+      # AzAPI makes ignore_body_changes write-only, so check its input.
+      contains(local.pools.workers.ignored_paths, "properties.count")
+    )
+    error_message = "Retain both pool versions and the workers VM size and scaling bounds. Leave the live count to the autoscaler."
   }
   assert {
     condition = (
@@ -211,6 +161,7 @@ run "migrate" {
   }
   assert {
     condition = (
+      length(data.azapi_resource.metadata) == 1 &&
       output.cluster.cluster_portal_fqdn == "portal.invalid" &&
       output.cluster.network_profile[0].network_plugin_mode == "overlay" &&
       output.cluster.network_profile[0].ebpf_data_plane == "cilium" &&

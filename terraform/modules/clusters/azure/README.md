@@ -92,6 +92,12 @@ The [Azure AKS workflow](../../../../.github/workflows/azure.yaml) runs the foll
 go test -v test/azure/management_stack_test.go
 ```
 
+The workload stack test uses the Plural CLI, zsh, yq v4 and jq to render the cluster creation template locally. It checks Terraform 1.14 and Kubernetes 1.37 for new Azure clusters, resource group handling and the unchanged AWS and GCP settings.
+
+```sh
+zsh test/azure/workload_stack.zsh
+```
+
 With Terraform, zsh and jq available, initialize the test directory and run the [mock suite](https://developer.hashicorp.com/terraform/language/tests/mocking).
 
 ```sh
@@ -99,7 +105,7 @@ terraform -chdir=test/azure init -backend=false
 zsh test/azure/verify.zsh
 ```
 
-Initialization downloads modules and providers. The suite uses mock providers and in-memory state, including the legacy fixture. The verifier checks the generated AVM requests and migration actions without printing the plan. These checks do not establish that an individual subscription has the required access, capacity or state.
+Initialization downloads modules and providers. The suite checks that only management requests the extra portal and network metadata for its legacy outputs. A synthetic fixture covers custom pool names, mixed versions and autoscaler drift. The verifier checks the generated AVM requests and migration actions without printing the plan.
 
 ### Rehearse the two 9.2.0 migrations
 

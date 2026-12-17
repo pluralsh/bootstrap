@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/azure.yaml
       - setup/stacks/mgmt.yaml
+      - templates/clusters/stack.yaml
       - templates/providers/bootstrap/azure.tf
       - templates/setup/mgmt/azure.tf
       - templates/setup/providers/azure.tf
@@ -39,6 +40,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y zsh jq
           yq --version
+      - uses: pluralsh/setup-plural@v0.5.0
+        with:
+          vsn: 0.12.68
+      - name: Render workload stack templates
+        run: zsh test/azure/workload_stack.zsh
       - name: Validate the management stack archive
         run: go test -v -count=1 test/azure/management_stack_test.go
       - name: Test AKS plans and state migration with mock providers

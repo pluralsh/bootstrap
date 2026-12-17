@@ -2,15 +2,18 @@
 # AVM's export filter also omits azurePortalFQDN. Limit the extra GET to those
 # two properties so downstream management consumers keep the 9.x interface.
 data "azapi_resource" "metadata" {
+  count = var.include_network_metadata ? 1 : 0
+
   type                   = local.cluster_type
   resource_id            = module.cluster.resource_id
   response_export_values = ["properties.azurePortalFQDN", "properties.networkProfile"]
 }
 
 locals {
-  network = try(data.azapi_resource.metadata.output.properties.networkProfile, null)
-  lb      = try(local.network.loadBalancerProfile, null)
-  nat     = try(local.network.natGatewayProfile, null)
+  metadata = one(data.azapi_resource.metadata[*].output)
+  network  = try(local.metadata.properties.networkProfile, null)
+  lb       = try(local.network.loadBalancerProfile, null)
+  nat      = try(local.network.natGatewayProfile, null)
 
   network_profile = tolist([
     for profile in local.current.network_profile : merge(profile, {

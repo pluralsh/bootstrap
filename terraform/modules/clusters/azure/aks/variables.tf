@@ -19,6 +19,12 @@ variable "subnet_id" {
   type = string
 }
 
+variable "include_network_metadata" {
+  description = "Fetch the portal FQDN and full network profile for the management module's 9.x outputs."
+  type        = bool
+  default     = false
+}
+
 variable "node_resource_group" {
   type    = string
   default = null

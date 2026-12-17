@@ -58,4 +58,5 @@ module "aks" {
   workload_identity_enabled    = var.workload_identity_enabled
   container_insights_mode      = var.container_insights_mode
   custom_ca_trust_certificates = var.custom_ca_trust_certificates
+  include_network_metadata     = true
 }

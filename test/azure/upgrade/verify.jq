@@ -46,6 +46,12 @@ def verify($root; $old; $changes):
   check(all($changes[] | select(.change.before != null and .address != $patch);
         .change.before.id == .change.after.id and .change.before.name == .change.after.name);
         "\($root): resource ID or name changed") |
+  # A shared mock ID would hide a role or credential bound to the wrong identity.
+  ([$changes[] | select(.type == "azurerm_user_assigned_identity") | .change.before]) as $identities |
+  (if $root == "mgmt" then 3 else 1 end) as $count |
+  check(([$identities[].id // empty] | unique | length) == $count and
+        ([$identities[].principal_id // empty] | unique | length) == $count;
+        "\($root): expected \($count) distinct managed identities and principals") |
   check(all($changes[] | select(.type == "azurerm_role_assignment" or .type == "azurerm_federated_identity_credential");
         .change.actions == ["no-op"]); "\($root): IAM binding changed") |
 

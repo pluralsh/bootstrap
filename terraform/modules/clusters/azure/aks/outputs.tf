@@ -73,7 +73,7 @@ output "cluster" {
     node_resource_group  = local.current.node_resource_group
     cluster_fqdn         = local.current.fqdn
     cluster_private_fqdn = local.current.private_fqdn
-    cluster_portal_fqdn  = try(data.azapi_resource.metadata.output.properties.azurePortalFQDN, "")
+    cluster_portal_fqdn  = try(local.metadata.properties.azurePortalFQDN, "")
     cluster_identity     = try(local.current.identity[0], null)
     kubelet_identity     = local.current.kubelet_identity
     oidc_issuer_url      = local.issuer

@@ -60,7 +60,7 @@
             "issuer": "https://issuer.invalid/",
             "name": "ate-system-ate-api-server",
             "subject": "system:serviceaccount:ate-system:ate-api-server",
-            "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/test"
+            "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/plural-ate-api-server"
           },
           "node": {
             "audience": [
@@ -69,7 +69,7 @@
             "issuer": "https://issuer.invalid/",
             "name": "ate-system-atelet",
             "subject": "system:serviceaccount:ate-system:atelet",
-            "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/test"
+            "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/plural-atelet"
           }
         }
       },
@@ -80,7 +80,7 @@
         "issuer": "https://issuer.invalid/",
         "name": "plural-stacks",
         "subject": "system:serviceaccount:plrl-deploy-operator:stacks",
-        "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/test"
+        "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/plural-plrl-stacks"
       }
     },
     "azurerm_private_dns_zone": {
@@ -114,24 +114,24 @@
         "scope": "${each.value.scope}",
         "for_each": {
           "control": {
-            "principal_id": "00000000-0000-0000-0000-000000000002",
+            "principal_id": "00000000-0000-0000-0000-000000000005",
             "role_definition_name": "Storage Blob Data Contributor",
             "scope": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.Storage/storageAccounts/atepluraltest1234"
           },
           "node": {
-            "principal_id": "00000000-0000-0000-0000-000000000002",
+            "principal_id": "00000000-0000-0000-0000-000000000006",
             "role_definition_name": "Storage Blob Data Contributor",
             "scope": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.Storage/storageAccounts/atepluraltest1234"
           }
         }
       },
       "stacks-ssi": {
-        "principal_id": "00000000-0000-0000-0000-000000000002",
+        "principal_id": "00000000-0000-0000-0000-000000000004",
         "role_definition_name": "Owner",
         "scope": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural"
       },
       "stacks-uaa": {
-        "principal_id": "00000000-0000-0000-0000-000000000002",
+        "principal_id": "00000000-0000-0000-0000-000000000004",
         "role_definition_name": "User Access Administrator",
         "scope": "/subscriptions/00000000-0000-0000-0000-000000000000"
       }

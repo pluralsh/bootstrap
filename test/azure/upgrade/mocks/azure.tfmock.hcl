@@ -26,9 +26,32 @@ mock_resource "azurerm_log_analytics_workspace" {
 mock_resource "azurerm_subnet" {
   defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.Network/virtualNetworks/plural-network/subnets/plural-network-sn" }
 }
-mock_resource "azurerm_user_assigned_identity" {
-  defaults = {
-    id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/test"
+# Give capture and replay the same distinct IDs so a crossed role or federation changes the plan.
+override_resource {
+  target = module.mgmt.azurerm_user_assigned_identity.stacks
+  values = {
+    id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/plural-plrl-stacks"
+    principal_id = "00000000-0000-0000-0000-000000000004"
+  }
+}
+override_resource {
+  target = module.mgmt.azurerm_user_assigned_identity.devbox["control"]
+  values = {
+    id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/plural-ate-api-server"
+    principal_id = "00000000-0000-0000-0000-000000000005"
+  }
+}
+override_resource {
+  target = module.mgmt.azurerm_user_assigned_identity.devbox["node"]
+  values = {
+    id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/plural-atelet"
+    principal_id = "00000000-0000-0000-0000-000000000006"
+  }
+}
+override_resource {
+  target = azurerm_user_assigned_identity.dns
+  values = {
+    id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/plural-dns"
     principal_id = "00000000-0000-0000-0000-000000000002"
   }
 }

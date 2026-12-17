@@ -54,17 +54,16 @@ terraform test -json -verbose | jq -ner '
     check(($p.oidcIssuerProfile.enabled // false) == $p.securityProfile.workloadIdentity.enabled; "OIDC and workload identity") |
     check(any($changes[]; .type == "azapi_update_resource" and .name == "default_agent_pool" and
               .change.after.body.properties.orchestratorVersion == $system.orchestratorVersion); "system pool update") |
-    if $run == "migrate" or $run == "disable_legacy_monitoring" or $run == "migrate_workload" then
-      (if $run == "migrate_workload" then 4 else 8 end) as $moves |
+    if $run == "migrate" or $run == "disable_legacy_monitoring" then
       check($p.nodeResourceGroup == "MC_custom" and $system.vmSize == "Standard_D2s_v3"; "preserve the existing node group and VM size") |
-      check(([$changes[] | select(.previous_address != null)] | length) == $moves and
+      check($p.kubernetesVersion == "1.37" and $system.orchestratorVersion == "1.36" and
+            ($pools | length) == 2; "preserve the control plane and system versions and both custom pools") |
+      check(([$changes[] | select(.previous_address != null)] | length) == 5 and
             any($changes[]; .address == "azapi_update_resource.aks_cluster_post_create" and .change.actions == ["forget"]) and
-            all($changes[]; (.change.actions | index("delete")) == null); "expected \($moves) moves and no deletes") |
-      if $run == "migrate_workload" then
-        check($p.kubernetesVersion == "1.36" and $system.orchestratorVersion == "1.36" and
-              ($pools | length) == 1 and $pools[0].orchestratorVersion == "1.36"; "migration must not change Kubernetes versions or add pools")
-      else . end
+            all($changes[]; (.change.actions | index("delete")) == null); "expected five moves and no deletes")
     elif $run == "management_defaults" or $run == "workload_defaults" then
+      check(any($changes[]; .mode == "data" and .type == "azapi_resource" and .name == "metadata") ==
+            ($run == "management_defaults"); "only management needs the legacy portal and network lookup") |
       check($system.vmSize == "Standard_D4s_v3" and ($pools | length) == 1 and
             ($pools[0] | .count == 3 and .enableAutoScaling and .minCount == 1 and .maxCount == 20); "system size or autoscaling defaults")
     elif $run == "workload_control_plane" then
