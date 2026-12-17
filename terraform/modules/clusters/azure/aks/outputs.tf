@@ -23,7 +23,9 @@ output "aks_id" {
 }
 
 output "principal_id" {
-  value = module.cluster.identity_principal_id
+  # A state move can leave the AzAPI identity unset until refresh. Use the
+  # existing system identity for the network role assignment in that plan.
+  value = try(local.current.identity[0].principal_id, module.cluster.identity_principal_id)
 }
 
 output "kubelet_identity" {

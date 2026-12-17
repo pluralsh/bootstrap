@@ -86,7 +86,7 @@ After an approved rollout, require a clean follow-up plan. Check API connectivit
 
 ## Local regression checks
 
-The [Azure AKS workflow](../../../../.github/workflows/azure.yaml) runs both checks below with Terraform 1.14.9. The management stack test requires Go 1.23+ and yq v4. It renders the CLI templates including cloud registration, checks the runner version, copies only the configured Git folder into a fresh runner directory and runs `terraform init -backend=false -upgrade` and `terraform validate` in the configured working directory. It downloads public dependencies and needs no Azure credentials.
+The [Azure AKS workflow](../../../../.github/workflows/azure.yaml) runs the following checks with Terraform 1.14.9. The management stack test requires Go 1.23+ and yq v4. It renders the CLI templates including cloud registration, checks the runner version, copies only the configured Git folder into a fresh runner directory and runs `terraform init -backend=false -upgrade` and `terraform validate` in the configured working directory. It downloads public dependencies and needs no Azure credentials.
 
 ```sh
 go test -v test/azure/management_stack_test.go
@@ -100,3 +100,16 @@ zsh test/azure/verify.zsh
 ```
 
 Initialization downloads modules and providers. The suite uses mock providers and in-memory state, including the legacy fixture. The verifier checks the generated AVM requests and migration actions without printing the plan. These checks do not establish that an individual subscription has the required access, capacity or state.
+
+### Rehearse the two 9.2.0 migrations
+
+The [generator](../../../../test/azure/upgrade/generate.zsh) needs bootstrap commit `95ce1fe` in local Git history. It runs both original callers of the [pinned AKS module](https://github.com/Azure/terraform-azurerm-aks/tree/a35c7f8216790eea8a8e33a32ae548862b02e98f) in temporary roots. Their original constraints resolve to AzureRM 3.117.1 and AzAPI 1.15.0. The generator pins these versions and mocks all provider calls. The old example lock predates those constraints.
+
+```sh
+zsh test/azure/upgrade/generate.zsh --check
+zsh test/azure/upgrade/verify.zsh
+```
+
+Use `--write` to regenerate the checked-in fixtures. Only selected resource arguments and addresses are carried forward. The generator normalizes the random pool suffix, supplies a synthetic kubelet principal and translates renamed provider fields. The management fixture covers a cloud installation without a database on 1.37. The workload fixture uses 1.36. Both rehearse the initial monitoring-disabled stage for legacy authentication.
+
+Terraform tests resolve one version per provider. The replay therefore recreates each fixture in memory with the new schemas before planning against the actual management or workload module. It checks resource moves, names, IDs, IAM, Kubernetes versions and deletion or replacement actions. This does not exercise provider-private state upgrades, live refresh or Azure API behavior. Review a real plan for each state before rollout.

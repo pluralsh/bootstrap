@@ -22,6 +22,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # The fixture generator reads the original AKS callers from git history.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
@@ -43,3 +45,7 @@ jobs:
         run: |
           terraform -chdir=test/azure init -backend=false -input=false
           zsh test/azure/verify.zsh
+      - name: Reproduce the pinned AKS fixtures and verify both upgrades
+        run: |
+          zsh test/azure/upgrade/generate.zsh --check
+          zsh test/azure/upgrade/verify.zsh

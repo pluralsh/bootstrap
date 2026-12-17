@@ -1,0 +1,240 @@
+{
+  "terraform": {
+    "required_providers": {
+      "azapi": {
+        "source": "Azure/azapi"
+      },
+      "azurerm": {
+        "source": "hashicorp/azurerm"
+      }
+    }
+  },
+  "resource": {
+    "azapi_resource_action": {
+      "devbox_nap_feature": {
+        "action": "register",
+        "method": "POST",
+        "resource_id": "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Features/providers/Microsoft.ContainerService/features/AllowClusterAutoscalerAndNAP",
+        "response_export_values": [
+          "properties.state"
+        ],
+        "type": "Microsoft.ContainerService/features@2021-07-01",
+        "count": 1
+      },
+      "devbox_nap_provider": {
+        "action": "register",
+        "method": "POST",
+        "resource_id": "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.ContainerService",
+        "response_export_values": null,
+        "type": "Microsoft.Resources/providers@2021-04-01",
+        "count": 1
+      }
+    },
+    "azapi_update_resource": {
+      "devbox_nap": {
+        "body": {
+          "properties": {
+            "nodeProvisioningProfile": {
+              "defaultNodePools": "None",
+              "mode": "Auto"
+            }
+          }
+        },
+        "resource_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ContainerService/managedClusters/plural",
+        "type": "Microsoft.ContainerService/managedClusters@2025-10-01",
+        "count": 1
+      }
+    },
+    "azurerm_federated_identity_credential": {
+      "devbox": {
+        "audience": "${each.value.audience}",
+        "issuer": "${each.value.issuer}",
+        "name": "${each.value.name}",
+        "subject": "${each.value.subject}",
+        "user_assigned_identity_id": "${each.value.user_assigned_identity_id}",
+        "for_each": {
+          "control": {
+            "audience": [
+              "api://AzureADTokenExchange"
+            ],
+            "issuer": "https://issuer.invalid/",
+            "name": "ate-system-ate-api-server",
+            "subject": "system:serviceaccount:ate-system:ate-api-server",
+            "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/test"
+          },
+          "node": {
+            "audience": [
+              "api://AzureADTokenExchange"
+            ],
+            "issuer": "https://issuer.invalid/",
+            "name": "ate-system-atelet",
+            "subject": "system:serviceaccount:ate-system:atelet",
+            "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/test"
+          }
+        }
+      },
+      "stacks": {
+        "audience": [
+          "api://AzureADTokenExchange"
+        ],
+        "issuer": "https://issuer.invalid/",
+        "name": "plural-stacks",
+        "subject": "system:serviceaccount:plrl-deploy-operator:stacks",
+        "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/test"
+      }
+    },
+    "azurerm_private_dns_zone": {
+      "mysql": {
+        "name": "plrl.mysql.database.azure.com",
+        "resource_group_name": "plural"
+      }
+    },
+    "azurerm_private_dns_zone_virtual_network_link": {
+      "mysql": {
+        "name": "plrl.mysql.com",
+        "private_dns_zone_name": "plrl.mysql.database.azure.com",
+        "resource_group_name": "plural",
+        "virtual_network_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.Network/virtualNetworks/plural-network"
+      }
+    },
+    "azurerm_role_assignment": {
+      "aks-network-identity-kubelet": {
+        "principal_id": "00000000-0000-0000-0000-000000000001",
+        "role_definition_name": "Network Contributor",
+        "scope": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.Network/virtualNetworks/plural-network"
+      },
+      "aks-network-identity-ssi": {
+        "principal_id": "00000000-0000-0000-0000-000000000003",
+        "role_definition_name": "Network Contributor",
+        "scope": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.Network/virtualNetworks/plural-network"
+      },
+      "devbox": {
+        "principal_id": "${each.value.principal_id}",
+        "role_definition_name": "${each.value.role_definition_name}",
+        "scope": "${each.value.scope}",
+        "for_each": {
+          "control": {
+            "principal_id": "00000000-0000-0000-0000-000000000002",
+            "role_definition_name": "Storage Blob Data Contributor",
+            "scope": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.Storage/storageAccounts/atepluraltest1234"
+          },
+          "node": {
+            "principal_id": "00000000-0000-0000-0000-000000000002",
+            "role_definition_name": "Storage Blob Data Contributor",
+            "scope": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.Storage/storageAccounts/atepluraltest1234"
+          }
+        }
+      },
+      "stacks-ssi": {
+        "principal_id": "00000000-0000-0000-0000-000000000002",
+        "role_definition_name": "Owner",
+        "scope": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural"
+      },
+      "stacks-uaa": {
+        "principal_id": "00000000-0000-0000-0000-000000000002",
+        "role_definition_name": "User Access Administrator",
+        "scope": "/subscriptions/00000000-0000-0000-0000-000000000000"
+      }
+    },
+    "azurerm_storage_account": {
+      "devbox": {
+        "account_replication_type": "LRS",
+        "account_tier": "Standard",
+        "allow_nested_items_to_be_public": false,
+        "location": "centralus",
+        "min_tls_version": "TLS1_2",
+        "name": "atepluraltest1234",
+        "resource_group_name": "plural",
+        "count": 1
+      }
+    },
+    "azurerm_storage_container": {
+      "devbox": {
+        "container_access_type": "private",
+        "name": "snapshots",
+        "storage_account_name": "atepluraltest1234",
+        "count": 1
+      }
+    },
+    "azurerm_subnet": {
+      "network": {
+        "address_prefixes": [
+          "10.52.0.0/20"
+        ],
+        "delegation": [],
+        "name": "plural-network-sn",
+        "private_endpoint_network_policies": "Disabled",
+        "resource_group_name": "plural",
+        "service_endpoints": null,
+        "virtual_network_name": "plural-network"
+      },
+      "postgres": {
+        "address_prefixes": [
+          "10.52.16.0/24"
+        ],
+        "delegation": [
+          {
+            "name": "fs",
+            "service_delegation": [
+              {
+                "actions": [
+                  "Microsoft.Network/virtualNetworks/subnets/join/action"
+                ],
+                "name": "Microsoft.DBforPostgreSQL/flexibleServers"
+              }
+            ]
+          }
+        ],
+        "name": "plural-network-pg",
+        "private_endpoint_network_policies": "Enabled",
+        "resource_group_name": "plural",
+        "service_endpoints": [
+          "Microsoft.Storage"
+        ],
+        "virtual_network_name": "plural-network"
+      }
+    },
+    "azurerm_user_assigned_identity": {
+      "devbox": {
+        "location": "${each.value.location}",
+        "name": "${each.value.name}",
+        "resource_group_name": "${each.value.resource_group_name}",
+        "for_each": {
+          "control": {
+            "location": "centralus",
+            "name": "plural-ate-api-server",
+            "resource_group_name": "plural"
+          },
+          "node": {
+            "location": "centralus",
+            "name": "plural-atelet",
+            "resource_group_name": "plural"
+          }
+        }
+      },
+      "stacks": {
+        "location": "centralus",
+        "name": "plural-plrl-stacks",
+        "resource_group_name": "plural"
+      }
+    },
+    "azurerm_virtual_network": {
+      "network": {
+        "address_space": [
+          "10.52.0.0/16"
+        ],
+        "location": "centralus",
+        "name": "plural-network",
+        "resource_group_name": "plural"
+      }
+    },
+    "random_string": {
+      "devbox": {
+        "length": 8,
+        "special": false,
+        "upper": false,
+        "count": 1
+      }
+    }
+  }
+}

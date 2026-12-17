@@ -1,0 +1,81 @@
+# Compare the two plans with their own pre-migration state. Do not log state or plans.
+def resources: .resources[]?, (.child_modules[]? | resources);
+def azure: .mode == "managed" and (.type | test("^(azapi|azurerm)_"));
+def check($ok; $why): if $ok then . else error($why) end;
+
+def expected_moves($prefix; $aks; $key):
+  (if $prefix == "" then ["cert-manager", "external-dns", "plural-runtime"] else ["stacks"] end) as $credentials |
+  reduce $credentials[] as $name ({
+    ($aks + "azurerm_kubernetes_cluster.main"): ($aks + "module.cluster.azapi_resource.this"),
+    ($aks + "azurerm_kubernetes_cluster_node_pool.node_pool_create_before_destroy[\"\($key)\"]"): ($aks + "azapi_resource.rotating_pool[\"\($key)\"]"),
+    ($aks + "azurerm_log_analytics_solution.main[0]"): ($aks + "azurerm_log_analytics_solution.main"),
+    ($aks + "azurerm_log_analytics_workspace.main[0]"): ($aks + "azurerm_log_analytics_workspace.main")
+  };
+    ($prefix + "azurerm_federated_identity_credential." + $name) as $from |
+    .[$from] = ($from + "[0]")
+  );
+
+def verify($root; $old; $changes):
+  (if $root == "mgmt" then "module.mgmt." else "" end) as $prefix |
+  ($prefix + "module.aks.") as $aks |
+  ($aks + "azapi_update_resource.aks_cluster_post_create") as $patch |
+  ($old[$aks + "azurerm_kubernetes_cluster.main"]) as $cluster |
+  $cluster.default_node_pool[0] as $system |
+  (if $root == "mgmt" then "green" else "plural" end) as $key |
+  $old[$aks + "azurerm_kubernetes_cluster_node_pool.node_pool_create_before_destroy[\"\($key)\"]"] as $pool |
+  $cluster.kubernetes_version as $version |
+  ($changes | INDEX(.address)) as $after |
+  $after[$aks + "module.cluster.azapi_resource.this"].change.after as $target |
+  $target.body.properties as $p |
+  $after[$aks + "azapi_resource.rotating_pool[\"\($key)\"]"].change.after as $nodes |
+  $nodes.body.properties as $n |
+
+  check(($old | length) == (if $root == "mgmt" then 27 else 11 end); "\($root): incomplete Azure fixture") |
+  check(($old | keys) == ([$changes[] | select(.change.before != null) | .previous_address // .address] | sort);
+        "\($root): existing resource missing from plan") |
+  ([$changes[] | select((.change.actions | index("delete")) != null) | .address]) as $deletes |
+  check($deletes == []; "\($root): deletion or replacement at \($deletes)") |
+  ([$changes[] | select(.previous_address) | {key: .previous_address, value: .address}] | from_entries) as $moves |
+  check($moves == expected_moves($prefix; $aks; $key); "\($root): unexpected resource moves") |
+  check([$changes[] | select(.change.actions == ["forget"]) | .address] == [$patch];
+        "\($root): only the superseded version patch may be forgotten") |
+  check(([$changes[] | select(.change.actions == ["create"]) | .address] | sort) ==
+        (["azapi_resource_action.this_admin_kubeconfig[0]", "azapi_resource_action.this_user_kubeconfig[0]",
+          "azapi_update_resource.default_agent_pool[0]", "azapi_update_resource.kubernetes_version[0]"] |
+         map($aks + "module.cluster." + .)); "\($root): unexpected Azure creation") |
+  check(all($changes[] | select(.change.before != null and .address != $patch);
+        .change.before.id == .change.after.id and .change.before.name == .change.after.name);
+        "\($root): resource ID or name changed") |
+  check(all($changes[] | select(.type == "azurerm_role_assignment" or .type == "azurerm_federated_identity_credential");
+        .change.actions == ["no-op"]); "\($root): IAM binding changed") |
+
+  check($version == (if $root == "mgmt" then "1.37" else "1.36" end) and
+        $system.orchestrator_version == $version and $pool.orchestrator_version == $version and
+        $p.kubernetesVersion == $version and $p.agentPoolProfiles[0].orchestratorVersion == $version and
+        $n.orchestratorVersion == $version and
+        $after[$aks + "module.cluster.azapi_update_resource.kubernetes_version[0]"].change.after.body.properties.kubernetesVersion == $version and
+        $after[$aks + "module.cluster.azapi_update_resource.default_agent_pool[0]"].change.after.body.properties.orchestratorVersion == $version;
+        "\($root): Kubernetes upgrade in migration") |
+  check($target.name == $cluster.name and $target.id == $cluster.id and
+        $p.agentPoolProfiles[0].vmSize == $system.vm_size and $p.agentPoolProfiles[0].vnetSubnetID == $system.vnet_subnet_id and
+        $nodes.name == $pool.name and $nodes.id == $pool.id and $n.vmSize == $pool.vm_size and
+        $n.vnetSubnetID == $pool.vnet_subnet_id and $n.enableAutoScaling and
+        $n.minCount == $pool.min_count and $n.maxCount == $pool.max_count and
+        ($n.nodeLabels // {}) == ($pool.node_labels // {});
+        "\($root): cluster or pool identity, subnet, VM size, scaling or labels changed") |
+  "\($root): \($old|length) existing Azure addresses, \($moves|length) moves, Kubernetes \($version), no deletes or replacements";
+
+reduce inputs as $event ({};
+  if $event.type == "test_state" then
+    .old[$event["@testrun"] | ltrimstr("old_")] = ([$event.test_state.root_module | resources |
+      select(azure) | {key: .address, value: .values}] | from_entries)
+  elif $event.type == "test_plan" then
+    $event["@testrun"] as $root |
+    .results[$root] = verify($root; .old[$root]; [$event.test_plan.resource_changes[] | select(azure)])
+  elif $event.type == "diagnostic" and $event.diagnostic.severity == "error" then
+    error([$event.diagnostic.range.filename, $event.diagnostic.range.start.line, ($event.diagnostic.summary | split("\n")[0])] | join(" "))
+  elif $event.type == "test_summary" then .status = $event.test_summary.status
+  else . end
+) |
+check(.status == "pass" and (.results|keys) == ["mgmt", "workload"]; "both migration plans must pass") |
+.results[]
