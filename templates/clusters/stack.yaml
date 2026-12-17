@@ -10,7 +10,13 @@ spec:
   manageState: true
   actor: console@plural.sh
   configuration:
+{%- if context.cloud == 'azure' %}
+    version: '1.13.11'
+    terraform:
+      tofu: true
+{%- else %}
     version: '1.8'
+{%- endif %}
   repositoryRef:
     name: infra
     namespace: infra
@@ -22,7 +28,8 @@ spec:
     fleet: {{ context.fleet }}
     tier: {{ context.tier }}
   {% if context.cloud == 'azure' %}
-    resource_group_name: {{ context.resourceGroup }}
+    kubernetes_version: "1.37"
+    resource_group_name: "{{ context.resourceGroup | default: 'plural' }}"
   jobSpec:
     namespace: plrl-deploy-operator
     labels:

@@ -1,25 +1,25 @@
 terraform {
-  required_version = ">= 1.3"
+  required_version = ">= 1.11, < 2.0"
 
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = ">=3.51.0, < 4.0"
+      version = "~> 4.81"
     }
     azapi = {
-      source  = "azure/azapi"
-      version = ">= 1.4.0, < 2.0"
+      source  = "Azure/azapi"
+      version = "~> 2.14"
     }
     kubernetes = {
       source  = "hashicorp/kubernetes"
       version = ">= 2.10"
     }
     plural = {
-      source = "pluralsh/plural"
+      source  = "pluralsh/plural"
       version = ">= 0.2.26"
     }
     local = {
-        source = "hashicorp/local"
+      source = "hashicorp/local"
     }
   }
 }
@@ -31,21 +31,21 @@ provider "azurerm" {
     }
   }
 
-  use_cli = false
-  use_oidc = true
+  use_cli              = false
+  use_oidc             = true
   oidc_token_file_path = "/var/run/secrets/azure/tokens/azure-identity-token"
-  subscription_id = local.identity["subscription_id"]
-  tenant_id = local.identity["tenant_id"]
-  client_id = local.identity["client_id"]
+  subscription_id      = local.identity["subscription_id"]
+  tenant_id            = local.identity["tenant_id"]
+  client_id            = local.identity["client_id"]
 }
 
 provider "azapi" {
-  use_cli = false
-  use_oidc = true
+  use_cli              = false
+  use_oidc             = true
   oidc_token_file_path = "/var/run/secrets/azure/tokens/azure-identity-token"
-  subscription_id = local.identity["subscription_id"]
-  tenant_id = local.identity["tenant_id"]
-  client_id = local.identity["client_id"]
+  subscription_id      = local.identity["subscription_id"]
+  tenant_id            = local.identity["tenant_id"]
+  client_id            = local.identity["client_id"]
 }
 
 provider "plural" {}
@@ -56,9 +56,9 @@ provider "plural" {
   alias = "cluster"
 
   kubeconfig = {
-    host =  module.aks.cluster_fqdn
-    cluster_ca_certificate = base64decode(module.aks.cluster_ca_certificate)
-    client_certificate     = base64decode(module.aks.client_certificate)
-    client_key             = base64decode(module.aks.client_key)
+    host                   = module.aks.cluster.cluster_fqdn
+    cluster_ca_certificate = base64decode(module.aks.cluster.cluster_ca_certificate)
+    client_certificate     = base64decode(module.aks.cluster.client_certificate)
+    client_key             = base64decode(module.aks.cluster.client_key)
   }
 }

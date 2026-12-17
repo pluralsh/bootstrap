@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">=1.3"
+  required_version = ">= 1.11, < 2.0"
 
   backend "azurerm" {
     storage_account_name = "{{ .Context.StorageAccount }}"
@@ -12,11 +12,11 @@ terraform {
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = ">=3.51.0, < 4.0"
+      version = "~> 4.81"
     }
     azapi = {
       source  = "Azure/azapi"
-      version = ">= 1.13, < 2.0"
+      version = "~> 2.14"
     }
     curl = {
       source  = "anschoewe/curl"
@@ -60,7 +60,7 @@ provider "azurerm" {
   tenant_id       = "{{ .Context.TenantId }}"
 }
 
-# turns on node auto-provisioning for devboxes (terraform/mgmt/cluster/devbox.tf)
+# AVM and devbox node auto-provisioning share the same Azure credentials.
 provider "azapi" {
   subscription_id = "{{ .Context.SubscriptionId }}"
   tenant_id       = "{{ .Context.TenantId }}"

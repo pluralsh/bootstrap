@@ -9,7 +9,7 @@ resource "azurerm_role_assignment" "aks-network-identity-kubelet" {
 resource "azurerm_role_assignment" "aks-network-identity-ssi" {
   scope                = azurerm_virtual_network.network.id
   role_definition_name = "Network Contributor"
-  principal_id         = module.aks.cluster_identity.principal_id
+  principal_id         = module.aks.principal_id
 
   depends_on = [module.aks, azurerm_virtual_network.network]
 }
@@ -39,10 +39,10 @@ resource "azurerm_role_assignment" "stacks-uaa" {
 }
 
 resource "azurerm_federated_identity_credential" "stacks" {
-  name                = "${var.cluster_name}-stacks"
-  resource_group_name = local.resource_group.name
-  audience = ["api://AzureADTokenExchange"]
-  issuer              = module.aks.oidc_issuer_url
-  parent_id           = azurerm_user_assigned_identity.stacks.id
-  subject             = "system:serviceaccount:plrl-deploy-operator:stacks"
+  count                     = var.workload_identity_enabled ? 1 : 0
+  name                      = "${var.cluster_name}-stacks"
+  audience                  = ["api://AzureADTokenExchange"]
+  issuer                    = module.aks.oidc_issuer_url
+  user_assigned_identity_id = azurerm_user_assigned_identity.stacks.id
+  subject                   = "system:serviceaccount:plrl-deploy-operator:stacks"
 }
