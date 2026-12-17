@@ -19,13 +19,14 @@ locals {
 }
 
 module "aks" {
-  source = "Azure/aks/azurerm"
-  version = "9.2.0"
+  # Pin 9.2.0 directly because the Terraform Registry no longer serves the retired module.
+  source = "git::https://github.com/Azure/terraform-azurerm-aks.git?ref=a35c7f8216790eea8a8e33a32ae548862b02e98f"
 
   kubernetes_version   = local.next_kubernetes_version
   orchestrator_version = local.node_orchestrator_version
   cluster_name         = var.cluster_name
   resource_group_name  = local.resource_group.name
+  location             = local.resource_group.location
   prefix               = var.cluster_name
   os_disk_size_gb      = 60
   sku_tier             = "Standard"

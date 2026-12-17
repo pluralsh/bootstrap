@@ -27,8 +27,10 @@ data "azurerm_client_config" "devbox" {}
 # autoscaled blue and green pools only with this subscription feature; the devbox NodePool's taint and label keep the
 # two from scaling for the same pods.
 resource "azapi_resource_action" "devbox_nap_feature" {
-  count                  = local.devbox
-  type                   = "Microsoft.Features/providers/features@2021-07-01"
+  count = local.devbox
+
+  # AzAPI infers the type from the last /providers/ segment of the feature ID.
+  type                   = "Microsoft.ContainerService/features@2021-07-01"
   resource_id            = "/subscriptions/${data.azurerm_client_config.devbox.subscription_id}/providers/Microsoft.Features/providers/Microsoft.ContainerService/features/AllowClusterAutoscalerAndNAP"
   action                 = "register"
   method                 = "POST"
