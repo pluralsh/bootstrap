@@ -57,9 +57,9 @@ variable "custom_ca_trust_certificates" {
 }
 
 variable "container_insights_mode" {
-  description = "Use preserve for a 9.x migration, managed for bootstrap's rule, external_rule for an existing rule or disabled to turn monitoring off."
+  description = "Auto preserves AKS 9.2.0 monitoring and manages new clusters. Override with preserve, managed, external_rule or disabled."
   type        = string
-  default     = "managed"
+  default     = "auto"
 }
 
 variable "node_resource_group" {

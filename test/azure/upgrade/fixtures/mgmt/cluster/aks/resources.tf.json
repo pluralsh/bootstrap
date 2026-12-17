@@ -125,6 +125,13 @@
         "sku": "PerGB2018",
         "count": 1
       }
+    },
+    "null_resource": {
+      "kubernetes_cluster_name_keeper": {
+        "triggers": {
+          "name": "plural"
+        }
+      }
     }
   }
 }

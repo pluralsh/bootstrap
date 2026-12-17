@@ -1,6 +1,26 @@
+# A moved 9.2.0 name keeper has triggers_replace but no input. Keep that
+# distinction across plans. A live AKS lookup can be unknown at plan time,
+# and existence alone cannot distinguish a cluster whose rule we already own.
+resource "terraform_data" "container_insights" {
+  # Explicitly taking ownership retires the keeper, so returning to auto
+  # later cannot delete the newly managed rule and association.
+  count = var.container_insights_mode == "managed" ? 0 : 1
+  input = var.container_insights_mode == "auto" ? "managed" : "preserve"
+
+  lifecycle {
+    ignore_changes = [input, triggers_replace]
+  }
+}
+
 locals {
-  preserve_monitoring    = var.container_insights_mode == "preserve"
-  manage_monitoring_auth = contains(["managed", "external_rule"], var.container_insights_mode)
+  monitoring_mode = (
+    var.container_insights_mode == "auto"
+    ? coalesce(terraform_data.container_insights[0].input, "preserve")
+    : var.container_insights_mode
+  )
+
+  preserve_monitoring    = local.monitoring_mode == "preserve"
+  manage_monitoring_auth = contains(["managed", "external_rule"], local.monitoring_mode)
   existing_oms_agent     = try(local.existing.oms_agent, null)
   oms_agent_enabled      = local.preserve_monitoring ? try(local.existing_oms_agent.enabled, false) : local.manage_monitoring_auth
 }
@@ -30,7 +50,7 @@ resource "azurerm_log_analytics_solution" "main" {
 # Managed-identity Container Insights needs a data collection rule and association.
 # AVM's onboard_monitoring also installs managed Prometheus, which bootstrap doesn't use.
 resource "azurerm_monitor_data_collection_rule" "container_insights" {
-  count = var.container_insights_mode == "managed" ? 1 : 0
+  count = local.monitoring_mode == "managed" ? 1 : 0
 
   name                = "MSCI-${var.location}-${var.cluster_name}"
   resource_group_name = var.resource_group.name
@@ -67,7 +87,7 @@ resource "azurerm_monitor_data_collection_rule" "container_insights" {
 }
 
 resource "azurerm_monitor_data_collection_rule_association" "container_insights" {
-  count = var.container_insights_mode == "managed" ? 1 : 0
+  count = local.monitoring_mode == "managed" ? 1 : 0
 
   name                    = "msci-${var.cluster_name}"
   target_resource_id      = module.cluster.resource_id

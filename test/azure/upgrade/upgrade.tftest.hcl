@@ -65,6 +65,21 @@ mock_provider "azapi" {
     }
   }
 }
+mock_provider "azapi" {
+  alias = "absent"
+  mock_data "azapi_resource" {
+    defaults = {
+      exists   = true
+      location = "centralus"
+      output = {
+        node_resource_group = "MC_plural_plural_centralus"
+        system_subnet_id    = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.Network/virtualNetworks/plural-network/subnets/plural-network-sn"
+        system_vm_size      = "Standard_D2s_v3"
+      }
+    }
+  }
+}
+mock_provider "null" {}
 mock_provider "plural" {}
 mock_provider "plural" { alias = "cluster" }
 mock_provider "time" {}
@@ -75,9 +90,8 @@ mock_provider "random" {
 }
 
 variables {
-  tier                    = "dev"
-  fleet                   = "testing"
-  container_insights_mode = "preserve"
+  tier  = "dev"
+  fleet = "testing"
 }
 
 override_data {
@@ -134,6 +148,18 @@ run "disabled_mgmt" {
   }
 }
 
+run "absent_mgmt" {
+  state_key = "mgmt"
+  command   = plan
+  module { source = "./management" }
+  providers = {
+    azapi   = azapi.absent
+    azurerm = azurerm
+    random  = random
+    time    = time
+  }
+}
+
 run "mgmt" {
   state_key = "mgmt"
   command   = plan
@@ -181,6 +207,19 @@ run "disabled_workload" {
   module { source = "../../../terraform/modules/clusters/azure" }
   providers = {
     azapi          = azapi.disabled
+    azurerm        = azurerm
+    random         = random
+    plural         = plural
+    plural.cluster = plural.cluster
+  }
+}
+
+run "absent_workload" {
+  state_key = "workload"
+  command   = plan
+  module { source = "../../../terraform/modules/clusters/azure" }
+  providers = {
+    azapi          = azapi.absent
     azurerm        = azurerm
     random         = random
     plural         = plural

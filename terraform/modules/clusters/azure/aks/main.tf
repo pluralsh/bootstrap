@@ -109,7 +109,7 @@ module "cluster" {
   # an omitted flag and lets us leave an absent add-on out of the request.
   addon_profiles_extra = merge(
     local.preserve_monitoring && local.existing_oms_agent != null ? { omsagent = local.existing_oms_agent } : null,
-    var.container_insights_mode == "disabled" ? { omsagent = { enabled = false } } : null
+    local.monitoring_mode == "disabled" ? { omsagent = { enabled = false } } : null
   )
 
   # A node resource group mismatch would replace the cluster. Devbox NAP is

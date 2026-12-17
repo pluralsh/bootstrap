@@ -20,6 +20,12 @@ moved {
   to   = azapi_resource.fixed_pool
 }
 
+# AKS 9.2.0 recorded the name even when monitoring was disabled.
+moved {
+  from = null_resource.kubernetes_cluster_name_keeper
+  to   = terraform_data.container_insights[0]
+}
+
 moved {
   from = azurerm_log_analytics_workspace.main[0]
   to   = azurerm_log_analytics_workspace.main

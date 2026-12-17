@@ -1,6 +1,7 @@
 # The test event also contains computed credentials. Only copy explicitly
-# selected fields from Azure resources and the storage account name generator.
+# selected fields from Azure resources, the storage name generator and the AKS name keeper.
 def resources: .resources[]?, (.child_modules[]? | resources);
+def name_keeper: test("^(module[.]mgmt[.])?module[.]aks[.]null_resource[.]kubernetes_cluster_name_keeper$");
 def args:
   .type as $type | .index as $key | .values |
   if $type == "azurerm_kubernetes_cluster" then
@@ -39,6 +40,8 @@ def args:
     {name, resource_group_name, private_dns_zone_name, virtual_network_id}
   elif $type == "random_string" then
     {length, upper, special}
+  elif $type == "null_resource" then
+    {triggers: {name: (.triggers.name // error("missing AKS name keeper trigger"))}}
   elif $type == "azurerm_storage_account" then
     {name, location, resource_group_name, account_tier, account_replication_type, min_tls_version, allow_nested_items_to_be_public}
   elif $type == "azurerm_storage_container" then
@@ -52,8 +55,10 @@ def args:
 if .type == "test_state" then
   [.test_state.root_module | resources |
     select(.mode == "managed" and ((.type | test("^(azurerm|azapi)_")) or
-      (.type == "random_string" and .name == "devbox"))) |
-    {key: .address, value: args}] | from_entries
+      (.type == "random_string" and .name == "devbox") or (.address | name_keeper))) |
+    {key: .address, value: args}] | from_entries |
+  if ([keys[] | select(name_keeper)] | length) == 1 then .
+  else error("expected one AKS 9.2.0 cluster name keeper") end
 elif .type == "diagnostic" and .diagnostic.severity == "error" then
   error(.diagnostic.summary | split("\n")[0])
 else empty end

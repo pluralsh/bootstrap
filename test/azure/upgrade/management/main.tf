@@ -1,11 +1,10 @@
 # Keep the module path used by the cloud installation's terraform/mgmt root.
 module "mgmt" {
-  source                  = "../../../../terraform/clouds/azure"
-  cluster_name            = "plural"
-  resource_group_name     = "plural"
-  location                = "centralus"
-  create_db               = false
-  container_insights_mode = "preserve"
+  source              = "../../../../terraform/clouds/azure"
+  cluster_name        = "plural"
+  resource_group_name = "plural"
+  location            = "centralus"
+  create_db           = false
 }
 
 terraform {
