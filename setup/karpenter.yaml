@@ -1,6 +1,7 @@
 [[- if eq .Provider "aws" ]]
-# Karpenter, which runs the devbox node pool (services/devbox/karpenter.yaml.liquid). Its IAM, Pod Identity
-# association and interruption queue come from the mgmt stack (terraform/mgmt/cluster/devbox.tf).
+# Karpenter controller on the management cluster. IAM, Pod Identity and the interruption queue come from the mgmt
+# stack (terraform/mgmt/cluster/karpenter.tf). Default capacity is services/karpenter; the devbox pool stays under
+# services/devbox and depends on this service.
 apiVersion: deployments.plural.sh/v1alpha1
 kind: ServiceDeployment
 metadata:

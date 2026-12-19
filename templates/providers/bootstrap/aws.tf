@@ -20,6 +20,10 @@ terraform {
       source  = "hashicorp/random"
       version = "3.6.0"
     }
+    null = {
+      source  = "hashicorp/null"
+      version = ">= 3.2.1"
+    }
     helm = {
       source  = "hashicorp/helm"
       version = ">= 3.0.0, < 4.0.0"
@@ -42,17 +46,16 @@ provider "aws" {
 data "aws_eks_cluster" "cluster" {
   name = module.mgmt.cluster.cluster_name
 
-  # BEGIN REMOVE
+  # Keep depends_on: cluster_name is known at plan time, so without this a fresh
+  # bootstrap fails with "reading EKS Cluster: couldn't find resource".
+  # (Do not wrap in BEGIN REMOVE — plural strips that and breaks first apply.)
   depends_on = [module.mgmt.cluster]
-  # END REMOVE
 }
 
 data "aws_eks_cluster_auth" "cluster" {
   name = module.mgmt.cluster.cluster_name
 
-  # BEGIN REMOVE
   depends_on = [module.mgmt.cluster]
-  # END REMOVE
 }
 
 provider "kubernetes" {

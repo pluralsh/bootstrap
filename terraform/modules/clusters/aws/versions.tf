@@ -7,6 +7,11 @@ terraform {
       version = ">= 5.34, < 6.0.0"
     }
 
+    null = {
+      source  = "hashicorp/null"
+      version = ">= 3.2.1"
+    }
+
     plural = {
       source  = "pluralsh/plural"
       version = ">= 0.2.26"
