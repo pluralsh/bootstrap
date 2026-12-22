@@ -6,6 +6,11 @@
 variable "devbox_enabled" {
   type    = bool
   default = true
+
+  validation {
+    condition     = !var.devbox_enabled || var.workload_identity_enabled
+    error_message = "Devboxes require Workload Identity. Set devbox_enabled to false before disabling Workload Identity."
+  }
 }
 
 locals {
@@ -37,11 +42,10 @@ resource "azapi_resource_action" "devbox_nap_feature" {
   response_export_values = ["properties.state"]
 }
 
-# Registering takes a few minutes and azapi 1.x, which the AKS module pins, can't poll it. If AKS still rejects NAP
-# below, apply again.
+# Registration can return "Registering" even when the POST succeeds. Allow propagation before re-registering AKS.
 resource "time_sleep" "devbox_nap_feature" {
   count           = local.devbox
-  create_duration = azapi_resource_action.devbox_nap_feature[0].output.properties.state == "Registered" ? "0s" : "10m"
+  create_duration = try(azapi_resource_action.devbox_nap_feature[0].output.properties.state, null) == "Registered" ? "0s" : "10m"
 }
 
 # picks up the feature in the resource provider, as `az provider register` does
@@ -101,7 +105,7 @@ resource "azurerm_storage_account" "devbox" {
 resource "azurerm_storage_container" "devbox" {
   count                 = local.devbox
   name                  = "snapshots"
-  storage_account_name  = azurerm_storage_account.devbox[0].name
+  storage_account_id    = azurerm_storage_account.devbox[0].id
   container_access_type = "private"
 }
 
@@ -113,13 +117,12 @@ resource "azurerm_user_assigned_identity" "devbox" {
 }
 
 resource "azurerm_federated_identity_credential" "devbox" {
-  for_each            = local.devbox_identities
-  name                = "ate-system-${each.value}"
-  resource_group_name = local.resource_group.name
-  parent_id           = azurerm_user_assigned_identity.devbox[each.key].id
-  audience            = ["api://AzureADTokenExchange"]
-  issuer              = module.aks.oidc_issuer_url
-  subject             = "system:serviceaccount:ate-system:${each.value}"
+  for_each                  = local.devbox_identities
+  name                      = "ate-system-${each.value}"
+  user_assigned_identity_id = azurerm_user_assigned_identity.devbox[each.key].id
+  audience                  = ["api://AzureADTokenExchange"]
+  issuer                    = module.aks.oidc_issuer_url
+  subject                   = "system:serviceaccount:ate-system:${each.value}"
 }
 
 resource "azurerm_role_assignment" "devbox" {

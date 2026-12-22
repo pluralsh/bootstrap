@@ -1,0 +1,66 @@
+name: Azure AKS
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/azure.yaml
+      - setup/stacks/mgmt.yaml
+      - templates/clusters/stack.yaml
+      - templates/providers/bootstrap/azure.tf
+      - templates/setup/mgmt/azure.tf
+      - templates/setup/providers/azure.tf
+      - terraform/clouds/azure/**
+      - terraform/modules/clusters/azure/**
+      - test/azure/**
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The fixture generator reads the original AKS callers from git history.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+          cache: false
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          # The CLI and management stack share Terraform state.
+          terraform_version: 1.14.9
+          terraform_wrapper: false
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: '1.13.11'
+          tofu_wrapper: false
+      - name: Prepare test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh jq
+          yq --version
+      - uses: pluralsh/setup-plural@v0.5.0
+        with:
+          vsn: 0.12.68
+      - name: Render workload stack templates
+        run: zsh test/azure/workload_stack.zsh
+      - name: Validate local management setup and the stack archive with Terraform
+        run: go test -v -count=1 test/azure/management_stack_test.go
+      - name: Validate the Azure workload stack with OpenTofu
+        working-directory: terraform/modules/clusters/azure
+        run: |
+          tofu init -backend=false -input=false -upgrade
+          tofu validate
+      - name: Test AKS plans and state migration with mock providers
+        run: |
+          terraform -chdir=test/azure init -backend=false -input=false
+          zsh test/azure/verify.zsh
+      - name: Reproduce the pinned AKS fixtures and verify both upgrades
+        run: |
+          zsh test/azure/upgrade/generate.zsh --check
+          zsh test/azure/upgrade/verify.zsh

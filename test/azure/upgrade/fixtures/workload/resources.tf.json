@@ -1,0 +1,62 @@
+{
+  "terraform": {
+    "required_providers": {
+      "azapi": {
+        "source": "Azure/azapi"
+      },
+      "azurerm": {
+        "source": "hashicorp/azurerm"
+      }
+    }
+  },
+  "resource": {
+    "azurerm_federated_identity_credential": {
+      "cert-manager": {
+        "audience": [
+          "api://AzureADTokenExchange"
+        ],
+        "issuer": "https://issuer.invalid/",
+        "name": "plural-cert-manager",
+        "subject": "system:serviceaccount:cert-manager:cert-manager",
+        "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/plural-dns"
+      },
+      "external-dns": {
+        "audience": [
+          "api://AzureADTokenExchange"
+        ],
+        "issuer": "https://issuer.invalid/",
+        "name": "plural-external-dns",
+        "subject": "system:serviceaccount:external-dns:external-dns",
+        "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/plural-dns"
+      },
+      "plural-runtime": {
+        "audience": [
+          "api://AzureADTokenExchange"
+        ],
+        "issuer": "https://issuer.invalid/",
+        "name": "plural-plural-runtime",
+        "subject": "system:serviceaccount:plural-runtime:external-dns",
+        "user_assigned_identity_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ManagedIdentity/userAssignedIdentities/plural-dns"
+      }
+    },
+    "azurerm_role_assignment": {
+      "dns-reader": {
+        "principal_id": "00000000-0000-0000-0000-000000000002",
+        "role_definition_name": "Reader",
+        "scope": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural"
+      },
+      "dns-zone-contributor": {
+        "principal_id": "00000000-0000-0000-0000-000000000002",
+        "role_definition_name": "DNS Zone Contributor",
+        "scope": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural"
+      }
+    },
+    "azurerm_user_assigned_identity": {
+      "dns": {
+        "location": "centralus",
+        "name": "plural-dns",
+        "resource_group_name": "plural"
+      }
+    }
+  }
+}

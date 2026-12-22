@@ -1,0 +1,1 @@
+module "aks" { source = "./aks" }

@@ -17,23 +17,40 @@ You'll need to do a few things to get set up:
 
 To do all this, you'll want to create your own git repo to copy code into and keep a record of what's been done.  None of the code will require committing any secrets.
 
-To setup your repo you'll want to copy the following folders in your fresh git repo:
+For all clouds, copy `existing/setup` to `setup` and `helm` to `helm-values` in your repository.
 
-* terraform/clouds/{cloud} -> terraform/mgmt
-* existing/terraform/{cloud} -> terraform/externaldns
-* exsting/test/{cloud}/*.tf -> terraform/*.tf (you'll need to rewire the `source` fields for the modules and make variable name changes)
-* existing/setup -> setup
-* helm -> helm-values
+### Azure
+
+For an **existing AKS cluster**, copy `existing/terraform/azure` to `terraform/externaldns`. In your `terraform/` root, configure the AzureRM provider and call the `externaldns` module with `source = "./externaldns"`. Set `cluster_name`, `resource_group` and `dns_zone_name` to the existing resources. The module reads the cluster's OIDC issuer and creates the DNS identity, role assignments and federated credentials. Expose `module.externaldns.externaldns_client_id` as a root output for the Helm configuration. Skip the management module and the test root below.
+
+To **create a new AKS cluster**, use the [AKS setup guide](../terraform/modules/clusters/azure/README.md) and copy these files. The management module resolves the shared AKS module relative to its own directory.
+
+| Source | Destination |
+| --- | --- |
+| `terraform/clouds/azure/` | `terraform/mgmt/cluster/` |
+| `terraform/modules/clusters/azure/aks/` | `terraform/modules/clusters/azure/aks/` |
+| `existing/terraform/azure/` | `terraform/externaldns/` |
+| `existing/test/azure/*.tf` | `terraform/` |
+
+* In `terraform/cluster.tf`, set `source = "./mgmt/cluster"` in the `mgmt` module.
+* In `terraform/externaldns.tf`, set `source = "./externaldns"` in the `externaldns` module.
+* Use the same cluster name and resource group in both modules (`resource_group_name` for `mgmt`, `resource_group` for `externaldns`). Replace the example region and DNS settings with your own. The example expects an existing resource group and public DNS zone.
+
+The example requires Terraform `>= 1.11, < 2.0`. AzureRM 4 requires an explicit subscription. Set `ARM_SUBSCRIPTION_ID` to the intended subscription ID so AzureRM and AzAPI use the same subscription.
+
+### Other clouds
+
+Copy `terraform/clouds/{cloud}` to `terraform/mgmt` if creating a cluster and `existing/terraform/{cloud}` to `terraform/externaldns` where available. Adjust the module sources and inputs in your Terraform root for your installation.
 
 ## Installing Cloud Prereqs
 
-Within the `terraform/{cloud}` folders here, there are simple terraform stacks to set up the needed cloud resources.  These are usually IAM bindings.  You can reference `test/{cloud}` to see how they're used, and if you want you can use our terraform to set up our cluster as well.  You'll want to first copy the relevant terraform code into a working folder in your git repo, we'd recommend just naming it `/terraform`, then run:
+Run Terraform from your repository's `terraform/` directory. Review the plan before applying. For an existing cluster, confirm the plan only provisions the intended prerequisites.
 
 ```sh
 terraform init -upgrade
 terraform plan
 terraform apply
-terraform output -json
+terraform output
 ```
 
 The outputs will be needed later

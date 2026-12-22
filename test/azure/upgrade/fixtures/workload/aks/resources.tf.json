@@ -1,0 +1,129 @@
+{
+  "terraform": {
+    "required_providers": {
+      "azapi": {
+        "source": "Azure/azapi"
+      },
+      "azurerm": {
+        "source": "hashicorp/azurerm"
+      }
+    }
+  },
+  "resource": {
+    "azapi_update_resource": {
+      "aks_cluster_post_create": {
+        "body": {
+          "properties": {
+            "kubernetesVersion": "1.36"
+          }
+        },
+        "resource_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ContainerService/managedClusters/plural",
+        "type": "Microsoft.ContainerService/managedClusters@2024-02-01"
+      }
+    },
+    "azurerm_kubernetes_cluster": {
+      "main": {
+        "default_node_pool": [
+          {
+            "name": "nodepool",
+            "node_count": 2,
+            "orchestrator_version": "1.36",
+            "os_disk_size_gb": 60,
+            "vm_size": "Standard_D2s_v3",
+            "vnet_subnet_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.Network/virtualNetworks/plural-network/subnets/plural-network-sn"
+          }
+        ],
+        "dns_prefix": "plural",
+        "identity": [
+          {
+            "type": "SystemAssigned"
+          }
+        ],
+        "kubernetes_version": "1.36",
+        "location": "centralus",
+        "name": "plural",
+        "network_profile": [
+          {
+            "network_data_plane": "cilium",
+            "network_plugin": "azure",
+            "network_plugin_mode": "overlay"
+          }
+        ],
+        "oidc_issuer_enabled": true,
+        "oms_agent": [
+          {
+            "log_analytics_workspace_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.OperationalInsights/workspaces/plural-workspace",
+            "msi_auth_for_monitoring_enabled": null
+          }
+        ],
+        "resource_group_name": "plural",
+        "sku_tier": "Standard",
+        "storage_profile": [],
+        "workload_identity_enabled": true
+      }
+    },
+    "azurerm_kubernetes_cluster_node_pool": {
+      "node_pool_create_before_destroy": {
+        "auto_scaling_enabled": "${each.value.auto_scaling_enabled}",
+        "kubernetes_cluster_id": "${each.value.kubernetes_cluster_id}",
+        "max_count": "${each.value.max_count}",
+        "min_count": "${each.value.min_count}",
+        "name": "${each.value.name}",
+        "node_count": "${each.value.node_count}",
+        "node_labels": "${each.value.node_labels}",
+        "node_taints": "${each.value.node_taints}",
+        "orchestrator_version": "${each.value.orchestrator_version}",
+        "vm_size": "${each.value.vm_size}",
+        "vnet_subnet_id": "${each.value.vnet_subnet_id}",
+        "for_each": {
+          "plural": {
+            "auto_scaling_enabled": true,
+            "kubernetes_cluster_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.ContainerService/managedClusters/plural",
+            "max_count": 20,
+            "min_count": 1,
+            "name": "pluralabcd",
+            "node_count": 3,
+            "node_labels": {},
+            "node_taints": null,
+            "orchestrator_version": "1.36",
+            "vm_size": "Standard_D2s_v3",
+            "vnet_subnet_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.Network/virtualNetworks/plural-network/subnets/plural-network-sn"
+          }
+        }
+      }
+    },
+    "azurerm_log_analytics_solution": {
+      "main": {
+        "location": "centralus",
+        "plan": [
+          {
+            "product": "OMSGallery/ContainerInsights",
+            "publisher": "Microsoft"
+          }
+        ],
+        "resource_group_name": "plural",
+        "solution_name": "ContainerInsights",
+        "workspace_name": "plural-workspace",
+        "workspace_resource_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/plural/providers/Microsoft.OperationalInsights/workspaces/plural-workspace",
+        "count": 1
+      }
+    },
+    "azurerm_log_analytics_workspace": {
+      "main": {
+        "location": "centralus",
+        "name": "plural-workspace",
+        "resource_group_name": "plural",
+        "retention_in_days": 30,
+        "sku": "PerGB2018",
+        "count": 1
+      }
+    },
+    "null_resource": {
+      "kubernetes_cluster_name_keeper": {
+        "triggers": {
+          "name": "plural"
+        }
+      }
+    }
+  }
+}

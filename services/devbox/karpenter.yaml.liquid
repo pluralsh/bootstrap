@@ -126,12 +126,11 @@ spec:
       reasons: ["Drifted"]
   limits:
     cpu: "{{ configuration.maxCpu }}"
-{% if configuration.cloud == 'aws' %}
+{% if configuration.cloud == 'aws' or configuration.azureKvmOverlay == 'true' %}
 ---
-# Karpenter only launches a node for a pod whose requests the instance type covers, and ate.dev/kvm (which microvm
-# workers request) only appears once atelet's device plugin runs on the node, so the pool would never scale up for
-# one. The count is the one atelet advertises; it is a placeholder, not a limit. Needs Karpenter's NodeOverlay feature
-# gate (helm/karpenter.yaml.liquid).
+# Workers request ate.dev/kvm before atelet can advertise it on a running node.
+# Model the same capacity during provisioning. AWS enables NodeOverlay in the
+# Helm chart. On AKS the managed Karpenter controller must support it.
 apiVersion: karpenter.sh/v1alpha1
 kind: NodeOverlay
 metadata:

@@ -44,6 +44,8 @@ spec:
     maxCpu: "40"
     [[- end ]]
     [[- if eq .Provider "azure" ]]
+    # Enable only when AKS node auto-provisioning supports NodeOverlay.
+    azureKvmOverlay: "false"
     # also holds /var/lib/ate
     bootDiskSize: "250"
     # one size, since sandbox snapshots need a single CPU model; Dsv5 supports the nested virtualization microvm
