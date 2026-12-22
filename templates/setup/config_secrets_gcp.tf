@@ -4,6 +4,11 @@
 locals {
   console_values = yamldecode(data.local_sensitive_file.console.content)
   runtime_values = yamldecode(data.local_sensitive_file.runtime.content)
+
+  # Console rejects blank configuration values, and identity is optional.
+  console_identity = try(trimspace(local.console_values.secrets.identity), "") != "" ? {
+    identity = local.console_values.secrets.identity
+  } : {}
 }
 
 resource "kubernetes_namespace" "infra" {
@@ -26,7 +31,7 @@ resource "kubernetes_secret" "console_config" {
 
   type = "Opaque"
 
-  data = {
+  data = merge({
     consoleDns = tostring(try(local.console_values.ingress.console_dns, ""))
     kasDns     = tostring(try(local.console_values.ingress.kas_dns, ""))
 
@@ -38,7 +43,6 @@ resource "kubernetes_secret" "console_config" {
     erlang             = tostring(try(local.console_values.secrets.erlang, ""))
     aesKey             = tostring(try(local.console_values.secrets.aes_key, ""))
     key                = tostring(try(local.console_values.secrets.key, ""))
-    identity           = tostring(try(local.console_values.secrets.identity, ""))
     pluralClientId     = tostring(try(local.console_values.secrets.plural_client_id, ""))
     pluralClientSecret = tostring(try(local.console_values.secrets.plural_client_secret, ""))
     adminName          = tostring(try(local.console_values.secrets.admin_name, ""))
@@ -51,7 +55,7 @@ resource "kubernetes_secret" "console_config" {
     kasPrivateApi = tostring(try(local.console_values.extraSecretEnv.KAS_PRIVATE_API_SECRET, ""))
     kasRedis      = tostring(try(local.console_values.extraSecretEnv.KAS_REDIS_SECRET, ""))
     postgresUrl   = tostring(try(local.console_values.extraSecretEnv.POSTGRES_URL, ""))
-  }
+  }, local.console_identity)
 
   depends_on = [kubernetes_namespace.infra, module.mgmt.cluster, module.mgmt.ready]
 }
