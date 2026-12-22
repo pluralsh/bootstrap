@@ -25,7 +25,9 @@ Devboxes run as microVM sandboxes (`sandboxClass: microvm`, Cloud Hypervisor und
 
 Each devbox's `/home/dev` is its own cloud disk (EBS, Persistent Disk or Azure managed disk) from Agent Substrate's block driver, DevboxRunners' default home storage, attached to the microVM as a raw block device (`home.volumeMode: Block`) through device-mapper slots that `devbox-disk-prep --block-slots=auto` sets up on each node. It needs the cloud's disk CSI driver and the VolumeSnapshot API, which the cluster stacks turn on: the `aws-ebs-csi-driver` and `snapshot-controller` EKS add-ons, GKE's Persistent Disk CSI driver, and AKS's disk driver and snapshot controller.
 
-To leave them out, set `devbox_enabled = false` on the `mgmt` module and delete `bootstrap/devbox`.
+On AKS, a first worker can stay pending if Karpenter cannot account for `ate.dev/kvm` before the node starts. If managed Karpenter supports `NodeOverlay` and serves `karpenter.sh/v1alpha1` with `spec.capacity`, set `spec.configuration.azureKvmOverlay` to `"true"` in `bootstrap/devbox/devbox-nodes.yaml`. The overlay applies only to the Devbox pool. Check that `devbox-kvm` becomes Ready and that the node advertises `ate.dev/kvm` before relying on scale-out. Leave the setting off on clusters without that support.
+
+To leave devboxes out, set `devbox_enabled = false` on the `mgmt` module and delete `bootstrap/devbox`.
 
 Our defaults are meant to be tweaked, feel free to reference the documentation of the underlying modules if you want to make a cluster private, or modify our CIDR range defaults if you want to VPC peer.
 
