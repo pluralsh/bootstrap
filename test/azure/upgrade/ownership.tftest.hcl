@@ -128,3 +128,30 @@ run "resume_workload" {
   command = plan
   module { source = "../../../terraform/modules/clusters/azure" }
 }
+
+# Use the same state for both lifecycles and a mutable-only control pool.
+run "pool_baseline" {
+  state_key = "pools"
+  command   = apply
+  module { source = "../../../terraform/modules/clusters/azure" }
+  variables {
+    node_pools = {
+      workers = { vm_size = "Standard_D4s_v3", max_pods = 30 }
+      fixed   = { vm_size = "Standard_D4s_v3", create_before_destroy = false, os_disk_type = "Managed" }
+      apps    = { vm_size = "Standard_D4s_v3", node_count = 2, zones = ["1", "2"] }
+    }
+  }
+}
+
+run "pool_changes" {
+  state_key = "pools"
+  command   = plan
+  module { source = "../../../terraform/modules/clusters/azure" }
+  variables {
+    node_pools = {
+      workers = { vm_size = "Standard_D4s_v3", max_pods = 60 }
+      fixed   = { vm_size = "Standard_D4s_v3", create_before_destroy = false, os_disk_type = "Ephemeral" }
+      apps    = { vm_size = "Standard_D4s_v3", node_count = 3, zones = ["2", "1"] }
+    }
+  }
+}

@@ -139,6 +139,13 @@ reduce inputs as $event ({};
       select(azure) | {key: .address, value: .values}] | from_entries)
   elif $event.type == "test_state" and $parts[0] == "apply" then
     .applied[$root] = ([$event.test_state.root_module | resources | select(.mode == "managed") | .address] | sort)
+  elif $event.type == "test_plan" and $event["@testrun"] == "pool_changes" then
+    ($event.test_plan.resource_changes | INDEX(.address)) as $plan |
+    check($plan["module.aks.azapi_resource.rotating_pool[\"workers\"]"].change.actions == ["create", "delete"] and
+          $plan["module.aks.azapi_resource.fixed_pool[\"fixed\"]"].change.actions == ["delete", "create"] and
+          $plan["module.aks.azapi_resource.rotating_pool[\"apps\"]"].change.actions == ["update"];
+          "max_pods must rotate, os_disk_type must replace the fixed pool and scaling must update in place") |
+    .pools = true
   elif $event.type == "test_plan" then
     (if ($parts | length) == 1 then "legacy" else $parts[0] end) as $scenario |
     [$event.test_plan.resource_changes[] | select(.mode == "managed")] as $changes |
@@ -151,7 +158,7 @@ reduce inputs as $event ({};
   elif $event.type == "test_summary" then .status = $event.test_summary.status
   else . end
 ) |
-check(.status == "pass" and (.results|keys) == ["mgmt", "workload"] and
+check(.status == "pass" and .pools and (.results|keys) == ["mgmt", "workload"] and
       .results.mgmt.generated and
       all(.results[]; del(.generated) | keys == ["absent", "disabled", "legacy", "managed", "missing", "replan", "resume", "second"]);
       "both callers must cover migration, follow-up, new and pre-auto managed states") |

@@ -96,6 +96,40 @@ locals {
   }
 }
 
+# AzureRM rotated pools when these settings changed. Compare configured values
+# across runs because Azure fills in omitted fields (e.g. maxPods) on refresh.
+# Creating the record during migration establishes a baseline without rotating
+# the existing pool. Keep AzAPI's vmSize check for the first plan as well.
+resource "terraform_data" "pool_settings" {
+  for_each = var.node_pools
+
+  input = {
+    capacity_reservation_group_id = each.value.capacity_reservation_group_id
+    enable_host_encryption        = each.value.enable_host_encryption
+    enable_node_public_ip         = each.value.enable_node_public_ip
+    eviction_policy               = each.value.eviction_policy
+    fips_enabled                  = each.value.fips_enabled
+    gpu_instance                  = each.value.gpu_instance
+    host_group_id                 = each.value.host_group_id
+    kubelet_config                = each.value.kubelet_config
+    linux_os_config               = each.value.linux_os_config
+    max_pods                      = each.value.max_pods
+    message_of_the_day            = each.value.message_of_the_day
+    node_public_ip_prefix_id      = each.value.node_public_ip_prefix_id
+    os_disk_size_gb               = each.value.os_disk_size_gb
+    os_disk_type                  = each.value.os_disk_type
+    os_type                       = each.value.os_type
+    pod_subnet_id                 = each.value.pod_subnet_id
+    priority                      = each.value.priority
+    proximity_placement_group_id  = each.value.proximity_placement_group_id
+    snapshot_id                   = each.value.snapshot_id
+    spot_max_price                = each.value.spot_max_price
+    subnet_id                     = lower(var.subnet_id)
+    ultra_ssd_enabled             = each.value.ultra_ssd_enabled
+    zones                         = each.value.zones
+  }
+}
+
 resource "azapi_resource" "rotating_pool" {
   for_each = { for name, pool in local.pools : name => pool if pool.rotating }
 
@@ -118,6 +152,7 @@ resource "azapi_resource" "rotating_pool" {
   lifecycle {
     create_before_destroy = true
     ignore_changes        = [name]
+    replace_triggered_by  = [terraform_data.pool_settings[each.key]]
   }
 
   # The control plane must finish upgrading before a new pool can use its version.
@@ -141,6 +176,10 @@ resource "azapi_resource" "fixed_pool" {
     create = "60m"
     update = "60m"
     delete = "60m"
+  }
+
+  lifecycle {
+    replace_triggered_by = [terraform_data.pool_settings[each.key]]
   }
 
   depends_on = [module.cluster]

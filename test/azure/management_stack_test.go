@@ -60,6 +60,7 @@ func TestManagementStack(t *testing.T) {
 		}
 		var spec struct {
 			Type          string
+			ManageState   *bool
 			Git           struct{ Folder string }
 			Workdir       string
 			Configuration *struct {
@@ -74,8 +75,11 @@ func TestManagementStack(t *testing.T) {
 			t.Fatalf("%s stack type = %q, want TERRAFORM", provider, spec.Type)
 		}
 		if cfg := spec.Configuration; provider == "azure" {
-			if cfg == nil || !cfg.Terraform.Tofu || cfg.Version != "1.13.11" {
-				t.Fatalf("Azure runner = %+v, want OpenTofu 1.13.11", cfg)
+			if spec.ManageState == nil || *spec.ManageState {
+				t.Fatal("Azure management must use the CLI backend")
+			}
+			if cfg == nil || cfg.Terraform.Tofu || cfg.Version != "1.14" {
+				t.Fatalf("Azure runner = %+v, want Terraform 1.14", cfg)
 			}
 		} else if cfg != nil {
 			t.Fatalf("%s must use the default runner, got %+v", provider, cfg)
@@ -145,21 +149,21 @@ func TestManagementStack(t *testing.T) {
 	}
 	// plural up uses local Terraform. The stack starts with a fresh archive,
 	// without the CLI's dependency lock file or provider cache.
-	validateRoot(t, "terraform", filepath.Join(repo, "terraform/mgmt"))
-	validateRoot(t, "tofu", root)
+	validateRoot(t, filepath.Join(repo, "terraform/mgmt"))
+	validateRoot(t, root)
 }
 
-func validateRoot(t *testing.T, engine, root string) {
+func validateRoot(t *testing.T, root string) {
 	t.Helper()
 	t.Setenv("TF_DATA_DIR", filepath.Join(root, ".terraform"))
 	for _, args := range [][]string{
 		{"init", "-backend=false", "-input=false", "-upgrade", "-no-color"},
 		{"validate", "-no-color"},
 	} {
-		cmd := exec.Command(engine, args...)
+		cmd := exec.Command("terraform", args...)
 		cmd.Dir = root
 		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("%s %s in %s: %v\n%s", engine, args[0], root, err, out)
+			t.Fatalf("terraform %s in %s: %v\n%s", args[0], root, err, out)
 		}
 	}
 }

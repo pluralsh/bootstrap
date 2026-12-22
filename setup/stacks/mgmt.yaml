@@ -24,9 +24,8 @@ spec:
     folder: terraform
   workdir: mgmt
   configuration:
-    version: '1.13.11'
-    terraform:
-      tofu: true
+    # The CLI and stack share the management backend. Keep both on Terraform.
+    version: '1.14'
   environment:
     - name: ARM_USE_OIDC
       value: "true"
